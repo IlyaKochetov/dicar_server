@@ -14,6 +14,65 @@ One-shot `migrate` completes before API starts; do not run migrations independen
 
 Health: public `/healthz` is liveness only. Inside the network, `/readyz` checks every mapped table and column with a five-second deadline; `/metrics` exposes aggregate Prometheus metrics. Both require the persistent signing secret as operator bearer, and Caddy blocks both paths. The Docker health check calls `/readyz` without putting credentials in process arguments or output. Inspect health with `docker compose -f deploy/docker-compose.yml ps`. Do not share that operator secret with clients. Scrape internally using protected Prometheus configuration. Never put bearer values on command lines retained in shell history.
 
+## Apache alongside an existing website
+
+Use a dedicated hostname, such as `dicar.your-domain.tld`, pointing to the same
+server as your existing site. DiCar requires its own origin; hosting under a
+subdirectory such as `/dicar` is not supported. These instructions assume
+Debian/Ubuntu with Apache running on the Docker host and an existing trusted TLS
+certificate for the DiCar hostname. Keep your existing site's virtual hosts enabled.
+fa
+The supplied [Apache virtual host](../deploy/apache-dicar.conf) requires Apache
+2.4.47+ for [HTTP and WebSocket proxying](https://httpd.apache.org/docs/2.4/mod/mod_proxy.html#protoupgrade).
+The [Compose override](../deploy/compose.apache.yml) publishes only
+`127.0.0.1:8000` and puts Caddy behind an inactive profile, leaving public ports
+80/443 to Apache. It preserves production settings, migrations and health checks.
+Do not combine it with `compose.dev.yml` or enable the `caddy` profile.
+
+Prepare `deploy/.env` as above, with `DICAR_PUBLIC_URL=https://dicar.your-domain.tld`
+and a random signing secret. Start the production backend:
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/compose.apache.yml up -d --build --wait api
+docker compose -f deploy/docker-compose.yml -f deploy/compose.apache.yml exec api dicar-admin create-owner
+curl --fail http://127.0.0.1:8000/healthz
+```
+
+If migrating an existing Caddy installation, stop its container first with
+`docker compose -f deploy/docker-compose.yml stop caddy` to release public ports.
+For PostgreSQL, also include `-f deploy/compose.postgres.yml --profile postgres`
+in each Compose command. Continue using the Apache override for subsequent
+operations; when following the upgrade sequence below, start `api` only in the
+last command, rather than `api caddy`.
+
+Install the virtual host, then edit its hostname, certificate paths and, if port
+8000 is occupied, the upstream port in both proxy directives and the host port
+in `compose.apache.yml` (keep the container port at 8000):
+
+```bash
+sudo install -m 0644 deploy/apache-dicar.conf /etc/apache2/sites-available/dicar.conf
+sudoedit /etc/apache2/sites-available/dicar.conf
+sudo a2enmod ssl headers proxy proxy_http
+sudo a2ensite dicar.conf
+sudo apache2ctl configtest
+# Reload only after configtest reports Syntax OK.
+sudo systemctl reload apache2
+curl --fail https://dicar.your-domain.tld/healthz
+```
+
+Obtain the certificate through your existing certificate management process
+before enabling the virtual host, and ensure renewal reloads Apache. The template
+uses Let's Encrypt certificate paths; it does not provision certificates. Apache
+must already listen on ports 80/443. On other distributions, adapt the installation
+paths, log directory, module enablement and service name.
+
+Apache redirects HTTP to HTTPS, limits HTTP bodies to 32 KiB and denies public
+access to readiness, metrics and API documentation with HTTP 403. The dedicated
+access log omits URLs and headers to avoid recording pairing links or credentials.
+The backend continues to ignore forwarded client IPs, so Apache is the source for
+the existing network rate limits. Check the existing site's hostname and DiCar's
+web app after reloading.
+
 ## Web app
 
 Open the configured HTTPS server origin to use the included web app. Sign in with the bootstrapped owner account, then paste or scan the pairing link displayed on the head unit. Physical approval on the head unit is still required. QR camera scanning depends on browser support; pasting the link remains available.
