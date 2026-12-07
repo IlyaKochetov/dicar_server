@@ -5,10 +5,35 @@ export function number(value, digits = 0) {
 
 export function fresh(vehicle, now = Date.now()) {
   if (!vehicle?.online || vehicle.stale) return false;
-  return [vehicle.observed_at, vehicle.received_at].every((stamp) => {
-    const age = now - Date.parse(stamp);
-    return Number.isFinite(age) && age >= -5000 && age <= 30000;
-  });
+  return [vehicle.observed_at, vehicle.received_at].every((stamp) => recentObservation(stamp, now));
+}
+
+function recentObservation(stamp, now) {
+  const age = now - Date.parse(stamp);
+  return age >= -5000 && age <= 30000;
+}
+
+export function gpsFix(vehicle, connected, now = Date.now()) {
+  const position = vehicle?.state?.gps_position;
+  if (!position || !validCoordinate(position.latitude_deg, 90) ||
+      !validCoordinate(position.longitude_deg, 180) || !Number.isFinite(Date.parse(position.observed_at))) return null;
+  return { ...position, live: connected && fresh(vehicle, now) && recentObservation(position.observed_at, now) };
+}
+
+function validCoordinate(value, limit) {
+  return Number.isFinite(value) && Math.abs(value) <= limit;
+}
+
+export function openStreetMapUrl({ latitude_deg: latitude, longitude_deg: longitude }) {
+  const latitudeLimit = 85.05112878;
+  if (Math.abs(latitude) > latitudeLimit) return null;
+  const latitudePadding = 0.003;
+  const longitudePadding = latitudePadding / Math.cos(latitude * Math.PI / 180);
+  const bounds = [Math.max(-180, longitude - longitudePadding),
+    Math.max(-latitudeLimit, latitude - latitudePadding),
+    Math.min(180, longitude + longitudePadding), Math.min(latitudeLimit, latitude + latitudePadding)];
+  const params = new URLSearchParams({ bbox: bounds.join(","), layer: "mapnik", marker: `${latitude},${longitude}` });
+  return `https://www.openstreetmap.org/export/embed.html?${params}`;
 }
 
 export function availability(vehicle, connected, pending, now = Date.now()) {
@@ -134,6 +159,7 @@ export function demoVehicle() {
     capabilities: { actions: ["climate.power", "climate.auto", "climate.temperature"],
       remote_enabled: true, temperature_min_c: 16, temperature_max_c: 30, temperature_step_c: 0.5 },
     state: { source: "mock", quality: {}, soc_percent: 68, electric_range_km: 290,
+      gps_position: { observed_at: stamp, latitude_deg: 48.85837, longitude_deg: 2.29448, accuracy_m: 8 },
       outside_temp_c: 14, inside_temp_c: 21.5, charging_status: "charging", motor_rpm_front: 0,
       charge_connector_connected: true, battery_power_kw: -7.2, battery_voltage_v: 398,
       battery_current_a: -18.1, battery_temp_avg_c: 27.5, voltage_12v: 13.5,

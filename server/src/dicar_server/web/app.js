@@ -1,5 +1,5 @@
 import { api, clearSession, errorMessage, hasSession, signIn } from "./api.js";
-import { appendHistory, availability, demoVehicle, fresh, parsePairing, powertrainType, temperatureStep } from "./model.js";
+import { appendHistory, availability, demoVehicle, fresh, gpsFix, openStreetMapUrl, parsePairing, powertrainType, temperatureStep } from "./model.js";
 import { gearBadge, powertrainStatus, renderCards, renderOverview, sourceLabel, telemetryValue } from "./dashboard.js";
 import { decodeImageFile, decodeSource } from "./qr.js";
 import { openVehicleProfile, renderVehicleProfile, vehicleProfileSubmission } from "./vehicle-profile.js";
@@ -18,6 +18,7 @@ let cameraGeneration = 0;
 let scanTimer;
 let pairDeadline = 0;
 let pairGeneration = 0;
+let locationMapOpen = false;
 const headings = { overview: "Overview", cards: "Cards", server: "Server" };
 let serverAction;
 
@@ -38,6 +39,7 @@ function switchTab(tab) {
     else button.removeAttribute("aria-current");
   });
   renderView();
+  renderLocation();
 }
 
 function renderView() {
@@ -64,6 +66,7 @@ function reset() {
   document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
   Object.assign(state, { vehicle: null, vehicles: [], selected: null, pending: false,
     target: null, dirty: false, demo: false, connected: navigator.onLine, history: [], serverBusy: false });
+  renderLocation();
   text("command-status", "");
   text("account-email", "—");
   text("vehicle-select", "");
@@ -143,6 +146,7 @@ function renderConnection() {
   const source = sourceLabel(vehicle?.state?.source);
   text("source-label", source);
   show("network-banner", !state.connected && !state.demo);
+  renderLocation();
 }
 
 function connectionState(vehicle) {
@@ -166,6 +170,40 @@ function freshnessLabel(observedAt, live) {
     return live ? `Updated ${age}` : `Last observation ${age}`;
   }
   return "Waiting for telemetry";
+}
+
+function renderLocation() {
+  const vehicle = state.vehicle?.id === state.selected ? state.vehicle : null;
+  const fix = gpsFix(vehicle, state.connected);
+  show("location-reading", Boolean(fix));
+  show("location-unavailable", !fix);
+  if (fix) {
+    text("location-status", state.demo ? "Sample position" : fix.live ? "Live position" : "Last known position");
+    text("location-coordinates", `${fix.latitude_deg.toFixed(5)}, ${fix.longitude_deg.toFixed(5)}`);
+    text("location-accuracy", telemetryValue(fix.accuracy_m, "m", 0));
+    $("location-observed").dateTime = fix.observed_at;
+    text("location-observed", new Date(fix.observed_at).toLocaleString());
+  } else {
+    text("location-unavailable", vehicle?.state?.gps_position === null
+      ? "Waiting for a GPS fix from the head unit."
+      : "Enable Share GPS position on the head unit and grant Android location permission.");
+    for (const id of ["location-status", "location-coordinates", "location-accuracy", "location-observed"]) text(id, "");
+    $("location-observed").removeAttribute("datetime");
+  }
+  renderLocationMap(fix && openStreetMapUrl(fix));
+}
+
+function renderLocationMap(url) {
+  if (!url || state.tab !== "overview" || document.hidden) locationMapOpen = false;
+  const frame = $("location-map");
+  if (locationMapOpen && frame.getAttribute("src") !== url) frame.src = url;
+  if (!locationMapOpen && frame.hasAttribute("src")) frame.removeAttribute("src");
+  show("location-map", locationMapOpen);
+  show("location-map-toggle", Boolean(url));
+  text("location-map-note", url ? "The map shares this location with OpenStreetMap while open."
+    : "This latitude is outside the map’s coverage.");
+  text("location-map-toggle", locationMapOpen ? "Hide map" : "Show map");
+  $("location-map-toggle").setAttribute("aria-expanded", String(locationMapOpen));
 }
 
 function renderClimate(data) {
@@ -435,8 +473,10 @@ async function refresh({ feedback = false } = {}) {
 
 async function refreshSelectedVehicle(epoch) {
   const selected = state.selected;
-  const vehicle = selected ? await api(`/v1/vehicles/${selected}`) : null;
+  const path = `/v1/vehicles/${selected}`;
+  const [detail, snapshot] = selected ? await Promise.all([api(path), api(path + "/state")]) : [null, null];
   if (epoch !== state.epoch || selected !== state.selected) return;
+  const vehicle = detail ? { ...detail, ...snapshot } : null;
   state.vehicle = vehicle;
   if (vehicle) state.history = appendHistory(state.history, vehicle);
   state.connected = true;
@@ -456,10 +496,10 @@ function selectAvailableVehicle(vehicles) {
 
 function handleRefreshError(error) {
   state.connected = false;
+  if (error.status === 404) state.selected = null;
   renderConnection();
   updateControls();
   renderServer();
-  if (error.status === 404) state.selected = null;
   show("empty-state", false);
   text("network-banner", state.vehicle ? "Connection lost. Showing the last received state." : errorMessage(error));
 }
@@ -757,6 +797,10 @@ $("refresh-button").addEventListener("click", async () => {
   await refresh({ feedback: true });
   schedulePoll();
 });
+$("location-map-toggle").addEventListener("click", () => {
+  locationMapOpen = !locationMapOpen;
+  renderLocation();
+});
 $("vehicle-select").addEventListener("change", async (event) => {
   state.selected = event.target.value;
   state.vehicle = null;
@@ -818,7 +862,7 @@ window.addEventListener("offline", () => {
 window.addEventListener("online", async () => { await refresh(); schedulePoll(); });
 document.addEventListener("visibilitychange", async () => {
   clearTimeout(pollTimer);
-  if (document.hidden) stopCamera();
+  if (document.hidden) { stopCamera(); renderLocation(); }
   else { renderConnection(); updateControls(); await refresh(); schedulePoll(); }
 });
 setInterval(() => {

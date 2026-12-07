@@ -32,6 +32,12 @@ Android integration or vehicle-local safety checks.
 - **Overview** shows electric range, battery state, drive power or RPM, and
   reported vehicle status. Trends use up to 60 distinct observations from the
   current browser session for the selected vehicle.
+- **Vehicle location** on Overview shows coordinates, accuracy, and the fix time
+  when the head unit shares GPS. Enable **Share GPS position** and grant Android
+  location permission on the head unit. Choose **Show map** to display the marker
+  in an [OpenStreetMap embed](https://wiki.openstreetmap.org/wiki/Export_tab#Embeddable_HTML).
+  The map receives the coordinates while open. Older or offline fixes appear as
+  **Last known position**.
 - **Cards** groups driving and powertrain, battery and energy, climate, body and
   safety, and other vehicle data. Rows show field quality where it is reported.
   Optional rows appear when the head unit reports them. The current Android

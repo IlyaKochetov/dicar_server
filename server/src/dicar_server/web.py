@@ -9,6 +9,7 @@ WEB_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'self'; script-src 'self'; style-src 'self'; "
         "img-src 'self'; connect-src 'self'; worker-src 'self'; "
+        "frame-src https://www.openstreetmap.org/export/embed.html; "
         "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     ),
     "X-Content-Type-Options": "nosniff",
@@ -37,6 +38,7 @@ def mount_web(app: FastAPI) -> None:
         )
 
     assets = StaticFiles(directory=WEB_ROOT)
+    app.mount("/app-assets/v7", assets, name="app-assets-v7")
     # Older workers cache the previous asset paths while this shell rolls out.
     app.mount("/app-assets/v6", assets, name="app-assets-v6")
     app.mount("/app-assets", assets, name="app-assets")

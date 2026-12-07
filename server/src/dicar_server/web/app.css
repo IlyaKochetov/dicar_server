@@ -254,6 +254,9 @@ form > input, form > textarea { width: 100%; margin-bottom: 6px; }
 .panel-heading > .icon { color: var(--accent-strong); }
 .panel-heading > .battery-icon { color: var(--battery-text); }
 .panel > .muted { font-size: .89rem; margin-bottom: 14px; }
+.location-panel { margin-top: 12px; }
+.location-map-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; }
+#location-map { display: block; width: 100%; height: clamp(270px, 42vh, 480px); margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; }
 .reading { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .reading strong { font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight: 430; line-height: 1.08; letter-spacing: -.055em; }
 .reading > span:not(.gear-badge) { color: var(--muted); font-size: .9rem; font-weight: 540; }

@@ -31,6 +31,15 @@ def test_remote_navigation_and_appearance_settings(client):
                for select in selectors)
 
 
+def test_location_map_is_only_loaded_by_the_dashboard(client):
+    response = client.get("/")
+    assert "frame-src https://www.openstreetmap.org/export/embed.html;" in response.headers[
+        "content-security-policy"
+    ]
+    frame = re.search(r'<iframe id="location-map"[^>]+>', response.text)
+    assert frame and " hidden" in frame.group() and " src=" not in frame.group()
+
+
 def test_pwa_manifest_icons_and_root_worker(client):
     response = client.get("/manifest.webmanifest")
     assert response.status_code == 200
@@ -50,7 +59,7 @@ def test_pwa_manifest_icons_and_root_worker(client):
     assert worker.headers["cache-control"] == "no-store"
     assert worker.headers["service-worker-allowed"] == "/"
     for asset in ("dashboard.js", "theme.js", "vehicle-profile.js"):
-        path = "/app-assets/v6/" + asset
+        path = "/app-assets/v7/" + asset
         assert f'"{path}"' in worker.text
         assert client.get(path).status_code == 200
 

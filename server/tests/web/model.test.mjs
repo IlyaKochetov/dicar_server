@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { availability, parsePairing, temperatureStep, closures, number, fresh, radarStatus, appendHistory, powertrainType } from "../../src/dicar_server/web/model.js";
+import { availability, parsePairing, temperatureStep, closures, number, fresh, radarStatus, appendHistory, powertrainType, gpsFix, openStreetMapUrl } from "../../src/dicar_server/web/model.js";
 
 const now = Date.now();
 const vehicle = () => ({
@@ -38,6 +38,39 @@ test("freshness accepts its exact time boundaries and rejects missing or invalid
   }
   assert.equal(fresh({ ...vehicle(), observed_at: new Date(now + 5001).toISOString() }, now), false);
   assert.equal(fresh({ ...vehicle(), observed_at: "invalid" }, now), false);
+});
+
+test("GPS freshness follows the fix time and shows last known data when offline", () => {
+  const current = vehicle();
+  assert.equal(gpsFix(null, true, now), null);
+  assert.equal(gpsFix({ ...current, state: null }, true, now), null);
+  assert.equal(gpsFix(current, true, now), null);
+  current.state.gps_position = { latitude_deg: 0, longitude_deg: -10, observed_at: current.observed_at };
+  assert.deepEqual(gpsFix(current, true, now), { ...current.state.gps_position, live: true });
+  assert.equal(gpsFix(current, false, now).live, false);
+  assert.equal(gpsFix({ ...current, online: false }, true, now).live, false);
+  const position = current.state.gps_position;
+  current.state.gps_position = { ...position, latitude_deg: 90, longitude_deg: -180 };
+  assert.equal(gpsFix(current, true, now).latitude_deg, 90);
+  current.state.gps_position = { ...position, observed_at: new Date(now - 30001).toISOString() };
+  assert.equal(gpsFix(current, true, now).live, false);
+  for (const invalid of [{ latitude_deg: "0" }, { latitude_deg: 91 }, { longitude_deg: -181 }, { observed_at: "invalid" }]) {
+    current.state.gps_position = { ...position, ...invalid };
+    assert.equal(gpsFix(current, true, now), null);
+  }
+  current.state.gps_position = null;
+  assert.equal(gpsFix(current, true, now), null);
+});
+
+test("map URL centers on the shared fix and keeps its bounds on the map", () => {
+  const url = new URL(openStreetMapUrl({ latitude_deg: 52.52, longitude_deg: -180 }));
+  assert.equal(url.origin + url.pathname, "https://www.openstreetmap.org/export/embed.html");
+  assert.equal(url.searchParams.get("marker"), "52.52,-180");
+  assert.equal(url.searchParams.get("layer"), "mapnik");
+  const [west, south, east, north] = url.searchParams.get("bbox").split(",").map(Number);
+  assert.equal(west, -180);
+  assert.ok(east > west && south < 52.52 && north > 52.52);
+  assert.equal(openStreetMapUrl({ latitude_deg: 90, longitude_deg: 0 }), null);
 });
 
 test("temperature adjustment uses the advertised minimum and step, including an off-grid reading", () => {
