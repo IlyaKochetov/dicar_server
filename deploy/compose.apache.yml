@@ -2,5 +2,10 @@ services:
   api:
     ports: ['127.0.0.1:8000:8000']
     networks: [edge, backend]
+    environment:
+      PYTHONPATH: /app/src
+    volumes:
+      - ../server/src:/app/src:ro
+      - ./sw-live.js:/app/src/dicar_server/web/sw.js:ro
   caddy:
     profiles: [caddy]

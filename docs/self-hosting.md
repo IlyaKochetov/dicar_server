@@ -29,6 +29,21 @@ The [Compose override](../deploy/compose.apache.yml) publishes only
 80/443 to Apache. It preserves production settings, migrations and health checks.
 Do not combine it with `compose.dev.yml` or enable the `caddy` profile.
 
+For current development, the Apache override bind-mounts `server/src` read-only
+and sets `PYTHONPATH=/app/src`. UI edits appear on browser refresh without an image
+rebuild; restart `api` for Python changes. It also mounts `deploy/sw-live.js` to
+disable offline shell caching and remove old DiCar shell caches. After first
+applying the override, refresh once to activate this worker, then refresh again
+to load current UI assets. This temporary setup requires the checkout to remain
+on the Docker host. Dependencies and schema changes still use the image rebuild
+and migration procedure below.
+
+Apply the mounts to an existing container:
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/compose.apache.yml up -d --force-recreate --wait api
+```
+
 Prepare `deploy/.env` as above, with `DICAR_PUBLIC_URL=https://dicar.your-domain.tld`
 and a random signing secret. Start the production backend:
 

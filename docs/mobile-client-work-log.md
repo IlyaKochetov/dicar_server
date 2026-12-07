@@ -143,3 +143,24 @@ No database migration, commit, push, deployment, or worktree removal was perform
   No commit, push, deployment, backend relay change, or broad test suite was run.
   Rebuild/recreate the API and close/reopen all DiCar tabs to activate the updated
   service worker assets.
+
+## Temporary bind-mounted Apache setup (2026-12-07)
+
+- Read UB Mode and inspected the Dockerfile, base/Apache/development Compose
+  files, source imports, and PWA worker before editing.
+- Added a read-only `server/src:/app/src` mount and `PYTHONPATH=/app/src` to the
+  Apache API override so the running application imports checkout source.
+  Preserved the persistent data mount, loopback port, and container security.
+- Added `deploy/sw-live.js` as a read-only replacement for this setup's worker.
+  It immediately activates, deletes only `dicar-shell-*` caches, claims pages,
+  and has no fetch handler. The normal packaged offline worker is unchanged.
+- Documented applying the override, refreshing after the worker update, Python
+  restarts, and rebuild/migration requirements for dependency/schema changes.
+- Verified the merged configuration with Docker Compose 5.5.1 and asserted mount
+  paths, read-only flags, persistent data, loopback binding, source imports, and
+  existing security settings. A Node VM lifecycle check confirmed immediate
+  activation, scoped cache cleanup, and absence of fetch interception; JavaScript
+  syntax passed. No broad application tests or container recreation were run.
+- UB tools: crapper found no named functions to score; the installed dryer does
+  not analyze this JavaScript file; mutator found zero mutation sites. No quality
+  pass beyond the executed configuration and lifecycle checks is claimed.
