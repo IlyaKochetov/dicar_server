@@ -27,18 +27,26 @@ client never receives the car's device credential or confirms pairing remotely.
 A compatible head-unit client is required; this repository does not implement the
 Android integration or vehicle-local safety checks.
 
-## Live data and climate
+## Dashboard and climate
 
-Overview shows charging, signed battery power, connector state, battery percentage,
-estimated electric range, cabin/outside temperatures, closures, tires, and odometer.
-Vehicle shows additional readings with per-field quality. Missing values remain
-unavailable; incomplete door/window data never implies all closures are closed.
-The crossover photo is the supplied reference image, not identification of the
-paired model. DiCar is displayed as plain text; installation icons use the generic
-car glyph from the existing interface icon set.
+- **Twin** shows speed, gear, the vehicle diagram, drive power or RPM, energy,
+  and vehicle status. Trends use up to 60 distinct observations from the current
+  browser session for the selected vehicle.
+- **Cards** groups driving and powertrain, battery and energy, climate, body and
+  safety, and other vehicle data. Rows show field quality where it is reported.
+  Missing observations are shown as dashes and incomplete closure data is labeled.
+  The current Android connector omits speed, gear, and body readings from its
+  remote snapshots.
+- **Hardware** lists head-unit readings by category and marks them unavailable
+  because the remote protocol does not carry device hardware telemetry.
+- **Server** shows the current server and pairing, and lets the owner manage
+  extended sharing or revoke the paired vehicle. Rotating device credentials and
+  approving pairing remain head-unit actions.
 
-Authenticated REST polling runs every five seconds after each completed refresh
-while the page is visible. Returning to the page refreshes immediately. Browser
+Authenticated REST polling runs every five seconds by default after each completed
+refresh while the page is visible. Settings can change the interval, select the
+powertrain layout, or configure the in-page overlay. Returning to the page
+refreshes immediately. Browser
 WebSockets cannot supply this API's required Authorization handshake header, so the
 web client preserves the existing protocol and uses REST. Freshness is checked
 locally every second, including both observation and receipt timestamps.
@@ -47,8 +55,9 @@ Climate power, auto mode, and driver target temperature appear only as available
 when advertised by the head unit. Controls require an online car, telemetry no
 older than 30 seconds, measured speed and Park readings from BYD Auto or Di+, and
 remote climate enabled. The server and head unit retain their own safety checks.
-Temperature adjustment uses the advertised range and step. Passenger target
-observations are displayed in Vehicle; the temperature control sets the driver zone.
+Temperature adjustment uses the advertised range and step. Cards displays the
+passenger target alongside the supported driver temperature control. A head unit
+advertising read-only sharing leaves the remote controls disabled.
 
 The UI never updates live climate readings optimistically. Each submission has a
 UUID idempotency key and polls the command result. Confirmed, unconfirmed,
@@ -80,7 +89,8 @@ fonts, or analytics.
 
 The service worker does not force a running page to reload during a command. After
 an update, close open DiCar windows and reopen the app to activate the new shell.
-When changing cached assets, increment `CACHE` in `web/sw.js`.
+When releasing a new shell, update the versioned static mount in `web.py`, the
+asset references in `web/index.html`, and the cache name and paths in `web/sw.js`.
 
 ## Run and verify
 

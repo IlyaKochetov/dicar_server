@@ -84,23 +84,64 @@ export function closures(values, keys, closed) {
   return "All closed";
 }
 
+export const wheelPositions = [["fl", "Front left"], ["fr", "Front right"], ["rl", "Rear left"], ["rr", "Rear right"]];
+export const doorPositions = [...wheelPositions, ["hood", "Hood"], ["trunk", "Trunk"]];
+export const radarPositions = [["front_left", "Front left"], ["front_left_mid", "Front mid-left"],
+  ["front_right_mid", "Front mid-right"], ["front_right", "Front right"], ["rear_left", "Rear left"],
+  ["rear_mid", "Rear center"], ["rear_right", "Rear right"], ["left", "Left"], ["right", "Right"]];
+
+export function radarStatus(radar) {
+  if (radar?.reverse_switch_on === false) return ["Off", false];
+  const levels = radarPositions.map(([key]) => radar?.[key]).filter((level) => level != null);
+  if (!levels.length) return ["Unavailable", false];
+  const nearest = Math.min(...levels);
+  if (nearest < 14) return [`Level ${nearest}`, nearest <= 2];
+  return [levels.length === radarPositions.length ? "Clear" : "Partial data", false];
+}
+
+export function powertrainType(data, preference = "auto") {
+  if (preference !== "auto") return preference;
+  const hybridReadings = [data.engine_rpm, data.engine_power_kw, data.fuel_percent, data.fuel_range_km];
+  if (data.work_mode === "hev" || hybridReadings.some((value) => value != null)) {
+    return "hybrid";
+  }
+  return ["ev", "forced_ev"].includes(data.work_mode) ? "ev" : "unknown";
+}
+
+export function appendHistory(previous, vehicle) {
+  const time = Date.parse(vehicle.observed_at);
+  if (!vehicle.state || !Number.isFinite(time)) return previous;
+  const last = previous.at(-1);
+  if (last && time <= last.time) return previous;
+  const history = last?.source === vehicle.state.source ? previous.slice(-59) : [];
+  return [...history, historySample(time, vehicle.state)];
+}
+
+function historySample(time, data) {
+  const { source, power_kw, engine_rpm, motor_rpm_front, motor_rpm_rear, electric_range_km } = data;
+  return { time, source, power_kw: power_kw ?? null,
+    engine_rpm: engine_rpm ?? null, motor_rpm: motor_rpm_front ?? motor_rpm_rear ?? null,
+    electric_range_km: electric_range_km ?? null };
+}
+
 export function demoVehicle() {
   const stamp = new Date().toISOString();
   return {
-    id: "demo", vehicle_id: "demo", display_name: "My electric escape", online: true,
+    id: "demo", vehicle_id: "demo", display_name: "Demo EV", online: true,
     stale: false, observed_at: stamp, received_at: stamp,
     connection: "online_with_fresh_state", extended_sharing_enabled: false,
     capabilities: { actions: ["climate.power", "climate.auto", "climate.temperature"],
       remote_enabled: true, temperature_min_c: 16, temperature_max_c: 30, temperature_step_c: 0.5 },
     state: { source: "mock", quality: {}, soc_percent: 68, electric_range_km: 290,
-      outside_temp_c: 14, inside_temp_c: 21.5, charging_status: "charging",
+      outside_temp_c: 14, inside_temp_c: 21.5, charging_status: "charging", motor_rpm_front: 0,
       charge_connector_connected: true, battery_power_kw: -7.2, battery_voltage_v: 398,
       battery_current_a: -18.1, battery_temp_avg_c: 27.5, voltage_12v: 13.5,
       climate_on: false, climate_auto: false, driver_target_c: 22, passenger_target_c: 22,
-      gear: "P", speed_kmh: 0, drive_mode: "normal", work_mode: "ev", odometer_km: 12480,
+      gear: "P", speed_kmh: 0, power_kw: 0, drive_mode: "normal", work_mode: "ev", odometer_km: 12480,
       doors: { fl: false, fr: false, rl: false, rr: false, hood: false, trunk: false },
       windows_percent: { fl: 0, fr: 0, rl: 0, rr: 0 },
       tire_pressure_kpa: { fl: 245, fr: 245, rl: 240, rr: 240 },
+      tire_temp_c: { fl: 21, fr: 21, rl: 20, rr: 20 }, radar: { reverse_switch_on: false },
     },
   };
 }

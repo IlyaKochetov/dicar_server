@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101315">
-  <meta name="description" content="Your car, within reach. DiCar charging, climate and vehicle status.">
+  <meta name="theme-color" content="#EEF1F5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Vehicle telemetry from your DiCar head unit.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/app-assets/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/app-assets/icons/icon-192.png">
-  <link rel="stylesheet" href="/app-assets/app.css">
-  <script type="module" src="/app-assets/app.js"></script>
+  <link rel="stylesheet" href="/app-assets/v4/app.css">
+  <script type="module" src="/app-assets/v4/app.js"></script>
   <title>DiCar Remote</title>
 </head>
 <body>
@@ -19,14 +20,12 @@
   <div id="auth-view" class="auth-layout">
     <div class="auth-art">
       <a class="brand" href="/" aria-label="DiCar home">DiCar<span class="brand-tag">REMOTE</span></a>
-      <div class="auth-intro"><span class="eyebrow">A CLOSER CONNECTION</span><h1>Your car.<br>Within reach.</h1><p>A little more comfort.<br>A little less distance.</p></div>
+      <div class="auth-intro"><h1>DiCar Remote</h1><p>Vehicle telemetry from your head unit</p></div>
       <img class="auth-car" src="/app-assets/car.png" alt="Blue BYD crossover">
-      <span class="auth-caption"><svg class="icon"><use href="/app-assets/icons.svg#shield"></use></svg> Your car. Your server. Your control.</span>
     </div>
     <main class="auth-panel" id="auth-main" tabindex="-1">
       <div class="auth-card">
-        <span class="eyebrow accent">WELCOME TO DICAR</span>
-        <h2>Make yourself<br> comfortable.</h2>
+        <h2>Sign in</h2>
         <p class="muted">Sign in to connect with your head unit.</p>
         <form id="login-form">
           <label for="email">Email address</label>
@@ -36,79 +35,176 @@
           <p id="login-error" class="form-error" role="alert"></p>
           <button class="button primary full" id="login-submit" type="submit">Sign in</button>
         </form>
-        <div class="divider"><span>TAKE A LOOK AROUND</span></div>
-        <button id="demo-enter" class="button secondary full" type="button">Explore the demo <svg class="icon"><use href="/app-assets/icons.svg#car"></use></svg></button>
+        <div class="divider"><span>or</span></div>
+        <button id="demo-enter" class="button secondary full" type="button">Explore the demo <svg class="icon"><use href="/app-assets/v4/icons.svg#car"></use></svg></button>
         <p class="auth-note">Use the owner account created on your server.<br>New here? Pair your car after signing in.</p>
-        <button class="text-button install-trigger" type="button"><svg class="icon"><use href="/app-assets/icons.svg#download"></use></svg> Add DiCar to your home screen</button>
+        <button class="text-button install-trigger" type="button"><svg class="icon"><use href="/app-assets/v4/icons.svg#download"></use></svg> Add DiCar to your home screen</button>
       </div>
     </main>
   </div>
 
   <div id="app-view" class="app-layout" hidden>
-    <aside class="sidebar">
+    <aside class="navigation-rail">
       <a class="brand" href="/" aria-label="DiCar home">DiCar</a>
-      <span class="sidebar-caption">YOUR EVERYDAY COMPANION</span>
-      <nav class="navigation" aria-label="Main navigation">
-        <button data-tab="overview" class="nav-item active" aria-current="page"><svg class="icon"><use href="/app-assets/icons.svg#home"></use></svg><span>Overview</span></button>
-        <button data-tab="climate" class="nav-item"><svg class="icon"><use href="/app-assets/icons.svg#climate"></use></svg><span>Climate</span></button>
-        <button data-tab="vehicle" class="nav-item"><svg class="icon"><use href="/app-assets/icons.svg#car"></use></svg><span>Vehicle</span></button>
-        <button data-tab="settings" class="nav-item"><svg class="icon"><use href="/app-assets/icons.svg#settings"></use></svg><span>Settings</span></button>
+      <nav class="navigation" aria-label="Dashboard views">
+        <button type="button" data-tab="twin" class="nav-item active" aria-current="page"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#twin"></use></svg><span>Twin</span></button>
+        <button type="button" data-tab="cards" class="nav-item"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#cards"></use></svg><span>Cards</span></button>
+        <button type="button" data-tab="hardware" class="nav-item"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#chip"></use></svg><span>Hardware</span></button>
+        <button type="button" data-tab="server" class="nav-item"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#server"></use></svg><span>Server</span></button>
       </nav>
-      <div class="sidebar-bottom"><div class="private-note"><svg class="icon"><use href="/app-assets/icons.svg#shield"></use></svg><div>Your connection.<br><span>Privately hosted.</span></div></div><button class="text-button install-trigger"><svg class="icon"><use href="/app-assets/icons.svg#download"></use></svg> Install DiCar</button><span class="version">DICAR REMOTE / V1</span></div>
+      <div class="rail-actions">
+        <button type="button" id="overlay-button" class="nav-item" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#overlay"></use></svg><span>Overlay</span></button>
+        <button type="button" id="settings-button" class="nav-item" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#settings"></use></svg><span>Settings</span></button>
+      </div>
     </aside>
-    <div class="workspace">
-      <header class="topbar">
-        <a class="brand mobile-brand" href="/" aria-label="DiCar home">DiCar</a>
-        <div class="breadcrumb">Your garage <span>/</span> <strong id="breadcrumb-name">Overview</strong></div>
-        <div class="topbar-actions"><span id="demo-badge" class="demo-badge" hidden>DEMO</span><button id="pair-open" class="icon-button" aria-label="Pair a head unit"><svg class="icon"><use href="/app-assets/icons.svg#plus"></use></svg></button><button class="avatar" id="account-button" aria-label="Account settings">D</button></div>
-      </header>
-      <div id="demo-banner" class="notice demo-notice" hidden><span>Take it for a spin. You’re viewing sample data.</span><button id="demo-exit" class="text-button">Sign in</button></div>
-      <div id="network-banner" class="notice warning" role="status" hidden>Connection lost. Showing the last received state. Controls are paused.</div>
-      <main id="main" class="main" tabindex="-1">
-        <div class="page-heading"><div><span class="eyebrow" id="page-eyebrow">A LITTLE CLOSER TO YOUR CAR</span><h1 id="page-title">Ready when you are.</h1></div><button id="refresh-button" class="icon-button refresh-button" aria-label="Refresh vehicle status"><svg class="icon"><use href="/app-assets/icons.svg#refresh"></use></svg></button></div>
-        <div id="empty-state" class="empty-state" hidden><div class="empty-icon"><svg class="icon"><use href="/app-assets/icons.svg#car"></use></svg></div><h2>Your garage starts here.</h2><p>Open pairing on your head unit, then connect it to DiCar.</p><button id="empty-pair" class="button primary"><svg class="icon"><use href="/app-assets/icons.svg#plus"></use></svg> Pair your head unit</button></div>
-        <div id="vehicle-content">
-          <div class="vehicle-toolbar"><div class="vehicle-select-wrap"><label class="sr-only" for="vehicle-select">Select vehicle</label><select id="vehicle-select"></select><svg class="icon"><use href="/app-assets/icons.svg#down"></use></svg></div><span class="connection-pill" id="connection-pill"><span class="status-dot"></span><span id="connection-label">Connecting</span></span></div>
-          <div class="dashboard-grid">
-            <section class="panel vehicle-hero" data-show="overview vehicle" aria-label="Vehicle overview">
-              <div class="hero-heading"><span class="eyebrow">THE WORLD CAN WAIT.</span><span class="gear-badge" id="gear-badge">—</span></div>
-              <div class="vehicle-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><img src="/app-assets/car.png" alt="Blue BYD crossover (reference image)"><span class="art-label">ELECTRIC. CONNECTED. YOURS.</span></div>
-              <div class="hero-metrics"><div><span class="metric-caption"><svg class="icon"><use href="/app-assets/icons.svg#battery"></use></svg> Battery</span><strong><span id="soc-value">—</span><small>%</small></strong><div class="battery-track"><span id="battery-fill"></span></div></div><div><span class="metric-caption">Electric range</span><strong><span id="range-value">—</span><small>km</small></strong><span class="metric-footnote">Vehicle estimate</span></div><div class="hero-temp"><span class="metric-caption">Outside</span><strong><span id="outside-value">—</span><small>°C</small></strong><span class="metric-footnote" id="drive-mode">—</span></div></div>
-              <div class="hero-footer"><span><svg class="icon"><use href="/app-assets/icons.svg#signal"></use></svg><span id="freshness-label">Waiting for telemetry</span></span><span id="source-label">—</span></div>
-            </section>
-
-            <section class="panel charging-panel" data-show="overview" aria-labelledby="charging-title">
-              <div class="panel-heading"><div class="panel-label"><span class="tile-icon mint"><svg class="icon"><use href="/app-assets/icons.svg#bolt"></use></svg></span><h2 id="charging-title">Energy</h2></div><span class="small-label">LIVE STATUS</span></div>
-              <div class="charge-visual"><svg viewBox="0 0 200 200" class="charge-ring" aria-hidden="true"><circle class="ring-track" cx="100" cy="100" r="85"/><circle class="ring-value" id="charge-ring" cx="100" cy="100" r="85"/></svg><div class="charge-center"><svg class="icon"><use href="/app-assets/icons.svg#bolt"></use></svg><strong id="charge-soc">—<small>%</small></strong><span id="charge-state">Awaiting data</span></div></div>
-              <div class="charge-summary"><span class="status-dot" id="charging-dot"></span><span id="charge-description">Waiting for your head unit</span></div>
-              <div class="charge-details"><div><span>Battery power</span><strong id="charge-power">—</strong></div><div><span>Connector</span><strong id="connector-value">—</strong></div></div><p class="small-note">Readings come directly from your head unit.</p>
-            </section>
-
-            <section class="panel climate-panel" data-show="overview climate" aria-labelledby="climate-title">
-              <div class="panel-heading"><div class="panel-label"><span class="tile-icon blue"><svg class="icon"><use href="/app-assets/icons.svg#climate"></use></svg></span><div><h2 id="climate-title">A comfortable arrival.</h2><p class="panel-subtitle">Set the mood before you set off.</p></div></div><button id="climate-power" class="icon-button power-button" aria-label="Turn climate on" aria-pressed="false" disabled><svg class="icon"><use href="/app-assets/icons.svg#power"></use></svg></button></div>
-              <div class="climate-content"><div class="temperature-control"><button id="temp-minus" class="temperature-button" aria-label="Decrease target temperature" disabled><svg class="icon"><use href="/app-assets/icons.svg#minus"></use></svg></button><div class="target-temperature"><label for="target-temperature">TARGET TEMPERATURE</label><output id="target-temperature">—<span>°C</span></output><span>Driver’s side</span></div><button id="temp-plus" class="temperature-button" aria-label="Increase target temperature" disabled><svg class="icon"><use href="/app-assets/icons.svg#plus"></use></svg></button></div><div class="climate-readings"><div><span class="small-label">CABIN</span><strong id="cabin-value">— °C</strong></div><div><span class="small-label">CLIMATE</span><strong id="climate-value">—</strong></div></div></div>
-              <div class="climate-actions"><button id="auto-button" class="button secondary compact" aria-pressed="false" disabled>Auto climate</button><button id="temperature-apply" class="button primary compact" disabled>Set temperature</button></div><p id="control-reason" class="control-reason">Connect your head unit to use climate controls.</p><p id="command-status" class="command-status" role="status" aria-live="polite"></p>
-            </section>
-
-            <section class="panel status-panel" data-show="overview vehicle" aria-labelledby="status-title"><div class="panel-heading"><div class="panel-label"><span class="tile-icon neutral"><svg class="icon"><use href="/app-assets/icons.svg#car"></use></svg></span><h2 id="status-title">At a glance</h2></div></div><div class="status-row"><span><svg class="icon"><use href="/app-assets/icons.svg#car"></use></svg>Doors</span><strong id="doors-value">—</strong></div><div class="status-row"><span><svg class="icon"><use href="/app-assets/icons.svg#down"></use></svg>Windows</span><strong id="windows-value">—</strong></div><div class="status-row"><span><svg class="icon"><use href="/app-assets/icons.svg#wheel"></use></svg>Tire pressure</span><strong id="tires-value">—</strong></div><div class="status-row"><span><svg class="icon"><use href="/app-assets/icons.svg#car"></use></svg>Odometer</span><strong id="odometer-value">—</strong></div></section>
-
-            <section class="panel details-panel" data-show="vehicle" hidden><div class="panel-heading"><h2>A closer look</h2><span class="small-label">LATEST OBSERVATIONS</span></div><div class="observation-grid" id="observations"></div><p class="small-note">Unavailable observations are shown as —. Readings may be measured, derived, or unknown.</p></section>
-          </div>
+    <main id="main" class="workspace" tabindex="-1">
+      <header class="status-strip" aria-label="Vehicle status">
+        <div class="vehicle-select-wrap">
+          <svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#car"></use></svg>
+          <label class="sr-only" for="vehicle-select">Select vehicle</label><select id="vehicle-select" disabled><option>No vehicle</option></select>
+          <svg class="icon select-arrow" aria-hidden="true"><use href="/app-assets/v4/icons.svg#down"></use></svg>
         </div>
-        <section id="settings-panel" data-show="settings" hidden>
-          <div class="settings-grid"><div class="panel settings-card"><span class="tile-icon mint"><svg class="icon"><use href="/app-assets/icons.svg#shield"></use></svg></span><h2>Made personal.<br>Kept private.</h2><p class="muted">DiCar connects to your own server. Only the latest vehicle snapshot is retained.</p><dl class="settings-list"><div><dt>Account</dt><dd id="account-email">—</dd></div><div><dt>Server</dt><dd id="server-origin">—</dd></div><div><dt>Connection</dt><dd id="server-transport">—</dd></div></dl><button id="logout-button" class="button secondary"><svg class="icon"><use href="/app-assets/icons.svg#logout"></use></svg> Sign out</button></div>
-          <div class="settings-stack"><div class="panel settings-card"><div class="panel-heading"><h2>Your phone, upgraded.</h2><svg class="icon accent"><use href="/app-assets/icons.svg#download"></use></svg></div><p class="muted">Keep DiCar a tap away. Add it to your home screen for a full-screen app experience.</p><button class="button primary install-trigger">Install DiCar</button><p class="small-note">On iPhone: open in Safari, tap Share, then Add to Home Screen.</p></div><div class="panel settings-card"><h2>Connect another car</h2><p class="muted">Pair with the code displayed on your head unit, then confirm in the car.</p><button id="settings-pair" class="button secondary"><svg class="icon"><use href="/app-assets/icons.svg#scan"></use></svg> Pair a head unit</button></div></div></div>
+        <div class="status-metadata">
+          <span class="gear-badge" id="strip-gear" aria-label="Gear unknown">—</span>
+          <span id="powertrain-label" class="strip-value">Powertrain unknown</span>
+          <span class="connection-pill offline" id="connection-pill"><span class="status-dot"></span><span id="connection-label">No vehicle paired</span></span>
+          <span id="source-label" class="strip-value">Source unknown</span>
+          <span id="strip-outside" class="strip-value">Outside —</span>
+        </div>
+        <button id="refresh-button" class="icon-button" aria-label="Refresh vehicle status"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#refresh"></use></svg></button>
+      </header>
+      <div id="demo-banner" class="notice demo-notice" hidden><span>Demo vehicle and sample telemetry</span><button id="demo-exit" class="text-button">Sign in</button></div>
+      <div id="network-banner" class="notice warning" role="status" hidden></div>
+      <div class="page-heading"><h1 id="page-title">Twin</h1><p id="freshness-label">Waiting for telemetry</p></div>
+      <section id="empty-state" class="panel empty-state" hidden>
+        <svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#car"></use></svg>
+        <h2>No vehicle paired</h2><p>Start pairing on your head unit to see its telemetry here.</p>
+        <button id="empty-pair" class="button primary">Pair a head unit</button>
+      </section>
+
+      <div id="twin-view" data-view="twin" hidden>
+        <div class="twin-grid">
+          <section class="panel twin-driving" aria-labelledby="driving-title">
+            <div class="panel-heading"><h2 id="driving-title">Drive power</h2><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#bolt"></use></svg></div>
+            <div class="reading driving-reading"><strong id="drive-reading">—</strong><span id="drive-unit"></span></div>
+            <div id="drive-scale" class="scale" aria-hidden="true">
+              <div class="signed-scale" id="signed-scale"><meter id="regen-meter" min="0" max="100" value="0" low="0" high="100"></meter><i></i><meter id="drive-meter" min="0" max="200" value="0" low="0" high="200"></meter></div>
+              <meter id="rpm-meter" min="0" max="12000" value="0" hidden></meter>
+              <div class="scale-labels" id="drive-scale-labels"><span>Regen</span><span>0</span><span>Drive</span></div>
+            </div>
+            <dl id="driving-details" class="metric-list"></dl>
+          </section>
+
+          <section class="panel twin-vehicle" aria-labelledby="twin-vehicle-title">
+            <div class="panel-heading"><h2 id="twin-vehicle-title">Vehicle</h2><span class="gear-badge" id="gear-badge" aria-label="Gear unknown">—</span></div>
+            <div class="speed-reading"><span class="sr-only">Speed</span><div class="reading"><strong id="speed-value">—</strong><span id="speed-unit"></span></div></div>
+            <div class="vehicle-visual">
+              <div id="car-diagram" class="car-diagram" role="img" aria-label="Top-down vehicle diagram. Body state unavailable.">
+                <i class="car-wheel fl"></i><i class="car-wheel fr"></i><i class="car-wheel rl"></i><i class="car-wheel rr"></i>
+                <div class="car-shell"></div><div class="car-glass"></div><div class="car-roof"></div>
+                <i class="car-light fl"></i><i class="car-light fr"></i><i class="car-light rl"></i><i class="car-light rr"></i>
+                <i class="car-part fl" data-door="fl"></i><i class="car-part fr" data-door="fr"></i><i class="car-part rl" data-door="rl"></i><i class="car-part rr" data-door="rr"></i>
+                <i class="car-part hood" data-door="hood"></i><i class="car-part trunk" data-door="trunk"></i>
+                <i class="car-indicator left" id="indicator-left"></i><i class="car-indicator right" id="indicator-right"></i>
+                <i class="car-radar" data-radar-zone="front"></i><i class="car-radar" data-radar-zone="rear"></i>
+                <i class="car-radar" data-radar-zone="left"></i><i class="car-radar" data-radar-zone="right"></i>
+              </div>
+            </div>
+            <div id="twin-mode" class="twin-mode">Driving mode unavailable</div>
+          </section>
+
+          <section class="panel twin-energy" aria-labelledby="energy-title">
+            <div class="panel-heading"><h2 id="energy-title">Electric range</h2><svg class="icon battery-icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#battery"></use></svg></div>
+            <div class="reading"><strong id="range-value">—</strong><span id="range-unit"></span></div>
+            <div id="energy-bars"></div>
+            <dl id="energy-details" class="metric-list"></dl>
+          </section>
+        </div>
+        <div class="twin-bottom">
+          <section class="panel trends-panel" aria-labelledby="trends-title">
+            <div class="panel-heading"><h2 id="trends-title">Telemetry trends</h2><span class="label" id="trends-period">Current session</span></div>
+            <div id="trends" class="trend-grid"></div>
+          </section>
+          <section class="panel summaries-panel" aria-labelledby="summaries-title">
+            <div class="panel-heading"><h2 id="summaries-title">Vehicle status</h2></div>
+            <dl class="metric-list" id="summaries"></dl>
+          </section>
+        </div>
+      </div>
+
+      <div id="cards-view" class="cards-grid" data-view="cards" hidden>
+        <section class="panel" aria-labelledby="powertrain-title"><div class="panel-heading"><h2 id="powertrain-title">Driving &amp; powertrain</h2><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#bolt"></use></svg></div><div id="powertrain-heroes" class="card-heroes"></div><div id="pedal-bars"></div><dl class="metric-list" id="powertrain-metrics"></dl></section>
+        <section class="panel" aria-labelledby="battery-title"><div class="panel-heading"><h2 id="battery-title">Battery &amp; energy</h2><svg class="icon battery-icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#battery"></use></svg></div><div id="battery-heroes" class="card-heroes"></div><div id="battery-bars"></div><dl class="metric-list" id="battery-metrics"></dl></section>
+        <section class="panel" aria-labelledby="climate-title">
+          <div class="panel-heading"><h2 id="climate-title">Climate controls</h2><button id="climate-power" class="icon-button" aria-label="Turn climate on" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#power"></use></svg></button></div>
+          <div class="climate-target">
+            <button id="temp-minus" class="icon-button" aria-label="Decrease driver temperature" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#minus"></use></svg></button>
+            <div><label for="target-temperature">Driver target</label><output id="target-temperature" class="reading">—</output></div>
+            <button id="temp-plus" class="icon-button" aria-label="Increase driver temperature" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#plus"></use></svg></button>
+          </div>
+          <div class="climate-actions"><button id="auto-button" class="button secondary" aria-pressed="false" disabled>Auto climate</button><button id="temperature-apply" class="button primary" disabled>Set temperature</button></div>
+          <p id="control-reason" class="small-note"></p><p id="command-status" class="command-status" role="status"></p>
+          <dl class="metric-list" id="climate-metrics"></dl>
         </section>
-        <footer class="page-footer"><span>DICAR <span class="footer-slash">/</span> MADE FOR THE WAY YOU MOVE.</span><span><svg class="icon"><use href="/app-assets/icons.svg#shield"></use></svg> Privately connected</span></footer>
-      </main>
-    </div>
+        <section class="panel" aria-labelledby="body-title"><div class="panel-heading"><h2 id="body-title">Body &amp; safety</h2><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#car"></use></svg></div><div id="tyre-grid" class="tyre-grid"></div><dl class="metric-list" id="body-metrics"></dl><details class="radar-details"><summary>Parking radar sensors</summary><dl class="metric-list" id="radar-metrics"></dl></details></section>
+        <section class="panel" aria-labelledby="other-title"><div class="panel-heading"><h2 id="other-title">Other information</h2><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#info"></use></svg></div><dl class="metric-list" id="other-metrics"></dl></section>
+      </div>
+
+      <div id="hardware-view" data-view="hardware" hidden>
+        <section class="panel" aria-labelledby="hardware-summary-title">
+          <div class="panel-heading"><h2 id="hardware-summary-title">Live hardware summary</h2><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#chip"></use></svg></div>
+          <p class="muted">Hardware telemetry is available on the head unit. The remote connection only receives vehicle telemetry.</p>
+          <dl id="hardware-summary" class="hardware-summary"></dl>
+        </section>
+        <div class="hardware-search"><label for="hardware-search">Search hardware</label><input id="hardware-search" type="search" placeholder="CPU, thermal, memory…"></div>
+        <div id="hardware-sections" class="cards-grid"></div>
+        <p id="hardware-empty" class="small-note" hidden>No matching hardware readings.</p>
+      </div>
+
+      <div id="server-view" class="server-stack" data-view="server" hidden>
+        <section class="panel" aria-labelledby="server-title">
+          <div class="panel-heading"><h2 id="server-title">Remote server</h2><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#server"></use></svg></div>
+          <dl class="metric-list"><div><dt>Server address</dt><dd id="server-origin">—</dd></div><div><dt>Transport</dt><dd id="server-transport">—</dd></div><div><dt>Account</dt><dd id="account-email">—</dd></div></dl>
+        </section>
+        <section class="panel" aria-labelledby="pairing-title">
+          <div class="panel-heading"><h2 id="pairing-title">Head unit pairing</h2><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#scan"></use></svg></div>
+          <p class="muted" id="pairing-summary">No vehicle paired. Start pairing on your head unit, then claim its code here.</p>
+          <button id="pair-open" class="button primary">Pair a head unit</button>
+        </section>
+        <section id="paired-panel" class="panel" aria-labelledby="sharing-title" hidden>
+          <div class="panel-heading"><h2 id="sharing-title">Telemetry sharing</h2><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#shield"></use></svg></div>
+          <p class="muted">The server retains the latest snapshot. Extended sharing also requires consent on the head unit.</p>
+          <dl class="metric-list"><div><dt>Paired vehicle</dt><dd id="paired-name">—</dd></div><div><dt>Remote climate</dt><dd id="remote-access">Unknown</dd></div><div><dt>Extended telemetry</dt><dd id="sharing-status">Unknown</dd></div></dl>
+          <div class="server-actions"><button id="sharing-button" class="button secondary" disabled>Change extended sharing</button><button id="unpair-button" class="button danger" disabled>Remove vehicle</button></div>
+          <p class="small-note">Rotate device credentials from Server on your head unit.</p>
+        </section>
+      </div>
+    </main>
+    <aside id="telemetry-overlay" class="panel telemetry-overlay" aria-label="Telemetry overlay" hidden>
+      <div><span class="label" id="overlay-label">Speed</span><strong id="overlay-reading">—</strong></div>
+      <button id="overlay-close" type="button" class="icon-button" aria-label="Close overlay"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#close"></use></svg></button>
+    </aside>
   </div>
 
-  <dialog id="pair-dialog">
-    <div class="dialog-heading"><span class="tile-icon mint"><svg class="icon"><use href="/app-assets/icons.svg#scan"></use></svg></span><button class="icon-button dialog-close" aria-label="Close pairing"><svg class="icon"><use href="/app-assets/icons.svg#close"></use></svg></button></div>
-    <h2>Let’s get connected.</h2>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-heading"><h2 id="settings-title">Settings</h2><button class="icon-button dialog-close" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#close"></use></svg></button></div>
+    <div class="setting-row"><span>Data source</span><strong id="settings-source">Source unknown</strong></div>
+    <div class="setting-row"><label for="refresh-interval">Refresh interval</label><select id="refresh-interval"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select></div>
+    <div class="setting-row"><label for="powertrain-layout">Powertrain layout</label><select id="powertrain-layout"><option value="auto">Automatic</option><option value="ev">EV only</option><option value="hybrid">Hybrid</option></select></div>
+    <div class="setting-row"><label for="overlay-content">Overlay content</label><select id="overlay-content"><option value="speed_kmh">Speed</option><option value="soc_percent">Battery</option><option value="electric_range_km">Electric range</option></select></div>
+    <div class="setting-row"><label for="overlay-opacity">Overlay opacity</label><input id="overlay-opacity" type="range" min="65" max="100" value="100"></div>
+    <div class="settings-actions"><button class="button secondary install-trigger"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#download"></use></svg> Install DiCar</button><button id="logout-button" class="button secondary">Sign out</button></div>
+  </dialog>
+  <dialog id="server-confirm" aria-labelledby="server-confirm-title">
+    <div class="dialog-heading"><h2 id="server-confirm-title"></h2><button class="icon-button dialog-close" aria-label="Cancel change"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#close"></use></svg></button></div>
+    <p id="server-confirm-note" class="muted"></p><p id="server-confirm-status" class="form-error" role="status"></p>
+    <div class="settings-actions"><button class="button secondary dialog-close">Cancel</button><button id="server-confirm-apply" class="button primary">Confirm</button></div>
+  </dialog>
+  <dialog id="pair-dialog" aria-labelledby="pair-title">
+    <div class="dialog-heading"><span class="tile-icon mint"><svg class="icon"><use href="/app-assets/v4/icons.svg#scan"></use></svg></span><button class="icon-button dialog-close" aria-label="Close pairing"><svg class="icon"><use href="/app-assets/v4/icons.svg#close"></use></svg></button></div>
+    <h2 id="pair-title">Pair a head unit</h2>
     <p class="muted">Open pairing on your head unit. Scan its QR code, upload a screenshot, or paste a QR image.</p>
-    <button id="scan-button" class="button secondary full" type="button"><svg class="icon"><use href="/app-assets/icons.svg#scan"></use></svg> Scan with camera</button>
+    <button id="scan-button" class="button secondary full" type="button"><svg class="icon"><use href="/app-assets/v4/icons.svg#scan"></use></svg> Scan with camera</button>
     <div class="qr-image-actions"><button id="qr-upload-button" class="button secondary" type="button">Upload image</button><button id="qr-paste-button" class="button secondary" type="button">Paste image</button></div>
     <input id="qr-image" class="sr-only" type="file" accept="image/*" tabindex="-1" aria-label="Choose a QR image">
     <video id="scanner" playsinline muted hidden></video>
@@ -118,10 +214,11 @@
       <textarea id="pair-link" rows="3" placeholder="Paste a QR image or dicar://pair?…" required autocomplete="off" spellcheck="false"></textarea>
       <p class="small-note">Images are decoded on your phone. The code must belong to this server and expires after two minutes.</p>
       <p id="pair-status" role="status" class="form-error"></p>
+      <p id="pair-countdown" class="small-note" hidden></p>
       <button id="pair-submit" class="button primary full" type="submit">Connect head unit</button>
     </form>
   </dialog>
-  <dialog id="install-dialog"><div class="dialog-heading"><span class="tile-icon mint"><svg class="icon"><use href="/app-assets/icons.svg#download"></use></svg></span><button class="icon-button dialog-close" aria-label="Close installation instructions"><svg class="icon"><use href="/app-assets/icons.svg#close"></use></svg></button></div><h2>A place on your home screen.</h2><p class="muted">On iPhone or iPad, open DiCar in Safari. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</p><p class="muted">On Android, use your browser’s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p><p class="small-note">Installation requires HTTPS or localhost and a supporting browser. The interface opens offline; vehicle data and controls need a connection.</p></dialog>
+  <dialog id="install-dialog" aria-labelledby="install-title"><div class="dialog-heading"><h2 id="install-title">Install DiCar</h2><button class="icon-button dialog-close" aria-label="Close installation instructions"><svg class="icon" aria-hidden="true"><use href="/app-assets/v4/icons.svg#close"></use></svg></button></div><p class="muted">On iPhone or iPad, open DiCar in Safari. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</p><p class="muted">On Android, use your browser’s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p><p class="small-note">Installation requires HTTPS or localhost and a supporting browser. The interface opens offline; vehicle data and controls need a connection.</p></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <noscript><p class="noscript">Enable JavaScript to sign in and communicate with your head unit.</p></noscript>
 </body>

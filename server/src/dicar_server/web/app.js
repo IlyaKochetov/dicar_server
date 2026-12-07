@@ -1,12 +1,14 @@
 import { api, clearSession, errorMessage, hasSession, signIn } from "./api.js";
-import { availability, closures, demoVehicle, fresh, number, parsePairing, temperatureStep } from "./model.js";
+import { appendHistory, availability, demoVehicle, fresh, parsePairing, powertrainType, temperatureStep } from "./model.js";
+import { gearBadge, overlayReadings, powertrainStatus, renderCards, renderHardware, renderTwin,
+  rows, sourceLabel, telemetryValue } from "./dashboard.js";
 import { decodeImageFile, decodeSource } from "./qr.js";
 
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
 const show = (id, visible) => { $(id).hidden = !visible; };
-const state = { demo: false, vehicle: null, vehicles: [], selected: null, tab: "overview",
-  connected: navigator.onLine, pending: false, target: null, dirty: false, epoch: 0 };
+const state = { demo: false, vehicle: null, vehicles: [], selected: null, tab: "twin",
+  connected: navigator.onLine, pending: false, target: null, dirty: false, epoch: 0, history: [], overlay: false, serverBusy: false };
 let pollTimer;
 let refreshTask;
 let toastTimer;
@@ -15,12 +17,10 @@ let camera;
 let cameraGeneration = 0;
 let scanTimer;
 let pairDeadline = 0;
-const headings = {
-  overview: ["A LITTLE CLOSER TO YOUR CAR", "Ready when you are.", "Overview"],
-  climate: ["COMFORT, BEFORE THE JOURNEY", "Your kind of climate.", "Climate"],
-  vehicle: ["THE DETAILS THAT MATTER", "Get to know your car.", "Vehicle"],
-  settings: ["MADE TO FEEL LIKE YOURS", "A personal connection.", "Settings"],
-};
+let pairGeneration = 0;
+const headings = { twin: "Twin", cards: "Cards", hardware: "Hardware", server: "Server" };
+const preferenceIds = ["refresh-interval", "powertrain-layout", "overlay-content", "overlay-opacity"];
+let serverAction;
 
 function toast(message) {
   text("toast", message);
@@ -31,23 +31,29 @@ function toast(message) {
 
 function switchTab(tab) {
   state.tab = tab;
-  const [eyebrow, title, breadcrumb] = headings[tab];
-  text("page-eyebrow", eyebrow);
-  text("page-title", title);
-  text("breadcrumb-name", breadcrumb);
+  text("page-title", headings[tab]);
   document.querySelectorAll("[data-tab]").forEach((button) => {
     const active = button.dataset.tab === tab;
     button.classList.toggle("active", active);
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
-  document.querySelectorAll("[data-show]").forEach((element) => {
-    element.hidden = !element.dataset.show.split(" ").includes(tab);
-  });
-  const settings = tab === "settings";
-  show("vehicle-content", !settings && Boolean(state.vehicle));
-  show("empty-state", !settings && !state.vehicle);
-  show("refresh-button", !settings);
+  renderView();
+}
+
+function renderView() {
+  for (const section of document.querySelectorAll("[data-view]")) {
+    section.hidden = section.dataset.view !== state.tab;
+  }
+  const telemetryTab = state.tab === "twin" || state.tab === "cards";
+  show("empty-state", telemetryTab && !state.vehicle && state.connected);
+  if (!telemetryTab) return;
+  show(state.tab + "-view", Boolean(state.vehicle));
+  if (!state.vehicle) return;
+  const data = state.vehicle.state || {};
+  const layout = powertrainType(data, $("powertrain-layout").value);
+  if (state.tab === "twin") renderTwin(data, state.history, layout === "hybrid");
+  else renderCards(data, layout === "ev");
 }
 
 function reset() {
@@ -57,11 +63,11 @@ function reset() {
   pairDeadline = 0;
   document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
   Object.assign(state, { vehicle: null, vehicles: [], selected: null, pending: false,
-    target: null, dirty: false, demo: false, connected: navigator.onLine });
+    target: null, dirty: false, demo: false, connected: navigator.onLine, history: [], serverBusy: false });
+  setOverlay(false);
   text("command-status", "");
   text("account-email", "—");
   text("vehicle-select", "");
-  $("observations").replaceChildren();
 }
 
 function showLogin() {
@@ -80,28 +86,29 @@ async function openDashboard(demo = false) {
   show("auth-view", false);
   show("app-view", true);
   show("demo-banner", demo);
-  show("demo-badge", demo);
+  show("freshness-label", !demo);
+  text("trends-period", demo ? "Sample history" : "Current session");
   show("network-banner", false);
+  text("network-banner", "Connection lost. Showing the last received state.");
   text("server-origin", location.origin);
   text("server-transport", location.protocol === "https:" ? "Same-origin HTTPS" : "Local development (HTTP)");
-  $("pair-open").disabled = demo;
-  $("settings-pair").disabled = demo;
-  switchTab("overview");
+  renderVehicles();
   if (demo) {
     state.vehicle = demoVehicle();
     state.vehicles = [state.vehicle];
     state.selected = "demo";
+    state.history = demoHistory(state.vehicle);
     state.target = state.vehicle.state.driver_target_c;
     renderVehicles();
-    renderVehicle();
     text("account-email", "Demo (sample data)");
     text("logout-button", "Exit demo");
-    $("account-button").textContent = "D";
   } else {
     text("logout-button", "Sign out");
     loadAccount(state.epoch);
-    await refresh();
   }
+  switchTab("twin");
+  renderVehicle();
+  if (!demo) await refresh();
   schedulePoll();
 }
 
@@ -110,7 +117,6 @@ async function loadAccount(epoch) {
     const account = await api("/v1/me");
     if (epoch !== state.epoch) return;
     text("account-email", account.email);
-    $("account-button").textContent = account.email[0].toUpperCase();
   } catch (error) {
     if (epoch === state.epoch) toast(errorMessage(error));
   }
@@ -123,8 +129,8 @@ function renderVehicles() {
     option.selected = vehicle.id === state.selected;
     return option;
   });
-  select.replaceChildren(...options);
-  select.disabled = state.pending || options.length < 2;
+  select.replaceChildren(...(options.length ? options : [new Option("No vehicle", "")]));
+  select.disabled = state.pending || state.serverBusy || options.length < 2;
 }
 
 function renderConnection() {
@@ -135,8 +141,9 @@ function renderConnection() {
   pill.classList.toggle("offline", !online);
   text("connection-label", connectionLabel(online, live));
   text("freshness-label", freshnessLabel(vehicle?.observed_at, live));
-  const sources = { byd_auto: "BYD Auto", di_plus: "Di+", mock: "Sample source" };
-  text("source-label", sources[vehicle?.state?.source] || "Source unknown");
+  const source = sourceLabel(vehicle?.state?.source);
+  text("source-label", source);
+  text("settings-source", source);
   show("network-banner", !state.connected && !state.demo);
 }
 
@@ -148,12 +155,12 @@ function connectionState(vehicle) {
 function connectionLabel(online, live) {
   if (state.demo) return "Sample vehicle";
   if (!state.connected) return "Disconnected";
+  if (!state.vehicle) return "No vehicle paired";
   if (!online) return "Head unit offline";
   return live ? "Connected" : "Stale data";
 }
 
 function freshnessLabel(observedAt, live) {
-  if (state.demo) return "Illustrative sample data";
   const stamp = Date.parse(observedAt);
   if (Number.isFinite(stamp)) {
     const seconds = Math.max(0, Math.round((Date.now() - stamp) / 1000));
@@ -163,37 +170,9 @@ function freshnessLabel(observedAt, live) {
   return "Waiting for telemetry";
 }
 
-function renderBattery(data) {
-  text("soc-value", number(data.soc_percent));
-  text("range-value", number(data.electric_range_km));
-  text("outside-value", number(data.outside_temp_c, 1));
-  text("gear-badge", data.gear || "—");
-  text("drive-mode", data.drive_mode ? `${data.drive_mode[0].toUpperCase()}${data.drive_mode.slice(1)} mode` : "Mode unknown");
-  const soc = data.soc_percent ?? 0;
-  $("battery-fill").style.width = `${soc}%`;
-  $("charge-ring").style.strokeDashoffset = String(534.071 * (1 - soc / 100));
-  $("charge-soc").replaceChildren(document.createTextNode(number(data.soc_percent)),
-    Object.assign(document.createElement("small"), { textContent: "%" }));
-  const labels = { charging: ["Charging", "A little more energy for the road."],
-    complete: ["Charge complete", "Ready for what’s next."],
-    not_charging: ["Not charging", "No charging in progress."] };
-  const [label, description] = labels[data.charging_status] || ["Unavailable", "Waiting for charging data"];
-  text("charge-state", label);
-  text("charge-description", description);
-  $("charging-dot").style.opacity = data.charging_status === "charging" ? "1" : ".35";
-  text("charge-power", data.battery_power_kw == null ? "—" : `${number(data.battery_power_kw, 1)} kW`);
-  text("connector-value", data.charge_connector_connected == null ? "Unknown" :
-    data.charge_connector_connected ? "Connected" : "Unplugged");
-}
-
 function renderClimate(data) {
   if (!state.dirty) state.target = data.driver_target_c ?? null;
-  const target = $("target-temperature");
-  const unit = document.createElement("span");
-  unit.textContent = "°C";
-  target.replaceChildren(document.createTextNode(number(state.target, 1)), unit);
-  text("cabin-value", `${number(data.inside_temp_c, 1)} °C`);
-  text("climate-value", data.climate_on == null ? "Unknown" : data.climate_on ? "On" : "Off");
+  text("target-temperature", telemetryValue(state.target, "°C"));
   const power = $("climate-power");
   power.setAttribute("aria-pressed", String(data.climate_on === true));
   power.setAttribute("aria-label", data.climate_on ? "Turn climate off" : "Turn climate on");
@@ -204,13 +183,17 @@ function renderClimate(data) {
 
 function controlReason() {
   if (state.demo) return state.pending ? "Previewing the control…" : "Demo controls only. No commands are sent to a vehicle.";
+  if (state.vehicle?.capabilities?.remote_enabled === false) {
+    return "Read-only telemetry. This head unit has remote vehicle controls disabled.";
+  }
+  if (state.serverBusy) return "Waiting for the server change to finish…";
   return availability(state.vehicle, state.connected, state.pending);
 }
 
 function canControl(action) {
   if (state.pending) return false;
   if (!state.demo && controlReason()) return false;
-  return state.vehicle?.capabilities?.actions.includes(action) === true;
+  return state.vehicle?.capabilities?.actions?.includes(action) === true;
 }
 
 function updateControls() {
@@ -219,7 +202,18 @@ function updateControls() {
   const caps = state.vehicle?.capabilities;
   updateTemperatureControls(caps);
   text("control-reason", controlReason() ||
-    (caps?.actions.length ? "Available while parked. Your head unit checks every command." : "No remote climate capabilities reported."));
+    (caps?.actions?.length ? "Available while parked. Your head unit checks every command." : "No remote climate capabilities reported."));
+  updateServerControls();
+}
+
+function updateServerControls() {
+  const canManage = canManageVehicle();
+  $("sharing-button").disabled = !canManage;
+  $("unpair-button").disabled = !canManage;
+}
+
+function canManageVehicle() {
+  return Boolean(state.vehicle && state.connected && !state.demo && !state.serverBusy && !state.pending);
 }
 
 function updateTemperatureControls(caps) {
@@ -229,52 +223,148 @@ function updateTemperatureControls(caps) {
   $("temperature-apply").disabled = !temperature || !state.dirty || state.target == null;
 }
 
-function renderStatus(data) {
-  const doors = closures(data.doors, ["fl", "fr", "rl", "rr", "hood", "trunk"], false);
-  const windows = closures(data.windows_percent, ["fl", "fr", "rl", "rr"], 0);
-  for (const [id, label] of [["doors-value", doors], ["windows-value", windows]]) {
-    text(id, label);
-    $(id).className = label === "All closed" ? "status-good" : label.includes("open") ? "status-warning" : "";
-  }
-  const tires = Object.values(data.tire_pressure_kpa || {}).filter((value) => value != null);
-  text("tires-value", tires.length === 4 ? `${number(Math.min(...tires))}–${number(Math.max(...tires))} kPa` : "Unavailable");
-  text("odometer-value", data.odometer_km == null ? "—" : `${number(data.odometer_km)} km`);
-}
-
-function renderObservations(data) {
-  const fields = [
-    ["battery_voltage_v", "Battery voltage", "V"], ["battery_current_a", "Battery current", "A"],
-    ["battery_temp_avg_c", "Battery temperature", "°C"], ["voltage_12v", "12 V battery", "V"],
-    ["inside_temp_c", "Cabin temperature", "°C"], ["outside_temp_c", "Outside temperature", "°C"],
-    ["driver_target_c", "Driver target", "°C"], ["passenger_target_c", "Passenger target", "°C"],
-    ["speed_kmh", "Vehicle speed", "km/h"], ["fuel_percent", "Fuel level", "%"],
-    ["fuel_range_km", "Fuel range", "km"], ["sunroof_percent", "Sunroof opening", "%"],
-  ];
-  const items = fields.map(([key, label, unit]) => {
-    const row = document.createElement("div");
-    row.className = "observation";
-    const title = document.createElement("span");
-    title.textContent = label;
-    const value = document.createElement("div");
-    value.textContent = data[key] == null ? "—" : `${number(data[key], 1)} ${unit}`;
-    const quality = document.createElement("small");
-    quality.textContent = state.demo ? "Sample data" : data.quality?.[key] || "Quality unknown";
-    value.append(quality);
-    row.append(title, value);
-    return row;
-  });
-  $("observations").replaceChildren(...items);
-}
-
 function renderVehicle() {
-  switchTab(state.tab);
-  if (!state.vehicle) return;
-  const data = state.vehicle.state || {};
+  const data = state.vehicle?.state || {};
   renderConnection();
-  renderBattery(data);
+  gearBadge("strip-gear", data.gear);
+  text("powertrain-label", powertrainStatus(data));
+  text("strip-outside", "Outside " + telemetryValue(data.outside_temp_c, "°C"));
+  renderView();
   renderClimate(data);
-  renderStatus(data);
-  renderObservations(data);
+  renderServer();
+  renderOverlay();
+}
+
+function demoHistory(vehicle) {
+  const power = [0, 4.5, 23, 18, 30, 11, -9, -18, -6.2, 0];
+  const rpm = [0, 300, 2400, 2200, 2850, 1400, 1200, 750, 400, 0];
+  return power.reduce((history, value, index) => {
+    const observed = Date.parse(vehicle.observed_at) - (power.length - 1 - index) * 5000;
+    return appendHistory(history, { observed_at: new Date(observed).toISOString(),
+      state: { source: "mock", power_kw: value, motor_rpm_front: rpm[index],
+        electric_range_km: 292 - Math.min(2, Math.floor(index / 3)) } });
+  }, []);
+}
+
+function remoteLabel(vehicle) {
+  if (state.demo) return "Sample controls";
+  const remote = vehicle.capabilities?.remote_enabled;
+  if (remote == null) return "Unknown";
+  return remote ? "Enabled by head unit" : "Read-only telemetry";
+}
+
+function renderServer() {
+  const vehicle = state.vehicle;
+  show("paired-panel", Boolean(vehicle));
+  text("pairing-summary", vehicle
+    ? "Start pairing on a head unit to add it to this account."
+    : "No vehicle paired. Start pairing on your head unit, then claim its code here.");
+  $("pair-open").disabled = state.demo || state.serverBusy;
+  if (!vehicle) return;
+  text("paired-name", vehicle.display_name);
+  text("remote-access", remoteLabel(vehicle));
+  text("sharing-status", vehicle.extended_sharing_enabled ? "Enabled" : "Off");
+  text("sharing-button", vehicle.extended_sharing_enabled ? "Disable extended sharing" : "Enable extended sharing");
+}
+
+function confirmServerAction(remove) {
+  const vehicle = state.vehicle;
+  const enable = !vehicle.extended_sharing_enabled;
+  serverAction = { id: vehicle.id, remove, enable };
+  text("server-confirm-title", remove ? "Remove vehicle?" : enable ? "Enable extended sharing?" : "Disable extended sharing?");
+  text("server-confirm-note", remove
+    ? vehicle.display_name + " will be disconnected. Its server credential and latest telemetry snapshot will be removed."
+    : enable ? "The server can receive trip and altitude readings after you also grant consent on the head unit."
+      : "The server will remove extended readings from its latest snapshot.");
+  text("server-confirm-apply", remove ? "Remove vehicle" : enable ? "Enable sharing" : "Disable sharing");
+  text("server-confirm-status", "");
+  $("server-confirm-apply").disabled = false;
+  $("server-confirm").showModal();
+}
+
+async function applyServerAction() {
+  if (!serverAction || !canManageVehicle()) return;
+  const { id, remove, enable } = serverAction;
+  if (state.vehicle?.id !== id) return;
+  const epoch = ++state.epoch;
+  state.serverBusy = true;
+  $("server-confirm-apply").disabled = true;
+  text("server-confirm-status", "Waiting for the server…");
+  renderVehicles();
+  updateControls();
+  try {
+    const path = "/v1/vehicles/" + id;
+    if (remove) await api(path, { method: "DELETE" });
+    else await api(path + "/sharing", { method: "PUT", body: JSON.stringify({ extended_sharing_enabled: enable }) });
+    if (epoch !== state.epoch) return;
+    commitServerAction(id, remove, enable);
+    renderVehicle();
+    $("server-confirm").close();
+    toast(remove ? "Vehicle removed." : "Extended sharing updated.");
+  } catch (error) {
+    if (epoch === state.epoch) {
+      text("server-confirm-status", errorMessage(error));
+      if (!$("server-confirm").open) toast(errorMessage(error));
+    }
+  } finally {
+    if (epoch === state.epoch) {
+      state.serverBusy = false;
+      $("server-confirm-apply").disabled = false;
+      renderVehicles();
+      renderServer();
+      updateControls();
+      await refresh();
+      schedulePoll();
+    }
+  }
+}
+
+function commitServerAction(id, remove, enable) {
+  if (!remove) {
+    state.vehicle.extended_sharing_enabled = enable;
+    if (!enable && state.vehicle.state) {
+      const { altitude_m, trip_distance_km, trip_electric_kwh_per_100km, trip_fuel_l_per_100km, ...basic } = state.vehicle.state;
+      state.vehicle.state = basic;
+    }
+    return;
+  }
+  state.vehicle = null;
+  state.vehicles = state.vehicles.filter((vehicle) => vehicle.id !== id);
+  selectAvailableVehicle(state.vehicles);
+  renderVehicles();
+}
+
+function setOverlay(open) {
+  state.overlay = open;
+  $("overlay-button").setAttribute("aria-pressed", String(open));
+  show("telemetry-overlay", open);
+  if (open) renderOverlay();
+}
+
+function renderOverlay() {
+  if (!state.overlay) return;
+  const key = $("overlay-content").value;
+  const [label, unit] = overlayReadings[key];
+  text("overlay-label", label);
+  text("overlay-reading", telemetryValue(state.vehicle?.state?.[key], unit, 0));
+  $("telemetry-overlay").style.opacity = $("overlay-opacity").value / 100;
+}
+
+function restorePreferences() {
+  for (const id of preferenceIds) {
+    const input = $(id);
+    const original = input.value;
+    try { input.value = localStorage.getItem("dicar-" + id) ?? original; }
+    catch { /* Settings still work for this session. */ }
+    if (!input.value) input.value = original;
+    input.addEventListener("change", () => {
+      try { localStorage.setItem("dicar-" + id, input.value); }
+      catch { /* Settings still work for this session. */ }
+      if (id === "refresh-interval") schedulePoll();
+      else if (id === "powertrain-layout") renderView();
+      else renderOverlay();
+    });
+  }
 }
 
 async function refresh({ feedback = false } = {}) {
@@ -317,6 +407,7 @@ async function refreshSelectedVehicle(epoch) {
   const vehicle = selected ? await api(`/v1/vehicles/${selected}`) : null;
   if (epoch !== state.epoch || selected !== state.selected) return;
   state.vehicle = vehicle;
+  if (vehicle) state.history = appendHistory(state.history, vehicle);
   state.connected = true;
   renderVehicles();
   renderVehicle();
@@ -327,6 +418,7 @@ async function refreshSelectedVehicle(epoch) {
 function selectAvailableVehicle(vehicles) {
   if (vehicles.some((vehicle) => vehicle.id === state.selected)) return;
   state.selected = vehicles[0]?.id || null;
+  state.history = [];
   state.target = null;
   state.dirty = false;
 }
@@ -335,21 +427,20 @@ function handleRefreshError(error) {
   state.connected = false;
   renderConnection();
   updateControls();
+  renderServer();
   if (error.status === 404) state.selected = null;
-  if (!state.vehicle) {
-    show("empty-state", false);
-    text("network-banner", errorMessage(error));
-  }
+  show("empty-state", false);
+  text("network-banner", state.vehicle ? "Connection lost. Showing the last received state." : errorMessage(error));
 }
 
 function schedulePoll() {
   clearTimeout(pollTimer);
   if (!canPoll()) return;
-  pollTimer = setTimeout(async () => { await refresh(); schedulePoll(); }, 5000);
+  pollTimer = setTimeout(async () => { await refresh(); schedulePoll(); }, Number($("refresh-interval").value) * 1000);
 }
 
 function canPoll() {
-  return !state.demo && hasSession() && !document.hidden;
+  return !state.demo && !state.serverBusy && hasSession() && !document.hidden;
 }
 
 function adjustTemperature(direction) {
@@ -428,10 +519,11 @@ function previewCommand(action, parameters) {
 }
 
 function openPairing() {
-  if (state.demo) return;
+  if (state.demo || state.serverBusy) return;
   $("pair-form").reset();
   $("pair-submit").disabled = false;
   text("pair-status", "");
+  show("pair-countdown", false);
   pairDeadline = 0;
   $("pair-dialog").showModal();
 }
@@ -441,32 +533,46 @@ function checkPairing(vehicles) {
   if (vehicles.some((vehicle) => !pairKnownIds.has(vehicle.id))) {
     pairDeadline = 0;
     $("pair-dialog").close();
-    toast("Head unit connected. Welcome to your garage.");
+    toast("Head unit paired.");
   } else if (Date.now() >= pairDeadline) {
     pairDeadline = 0;
     text("pair-status", "No new vehicle appeared yet. Check the head unit; start a new pairing if its code expired.");
     $("pair-submit").disabled = false;
+    show("pair-countdown", false);
   }
+}
+
+function renderPairCountdown() {
+  if (!pairDeadline) return;
+  const seconds = Math.max(0, Math.ceil((pairDeadline - Date.now()) / 1000));
+  if (!seconds) {
+    checkPairing(state.vehicles);
+    return;
+  }
+  show("pair-countdown", true);
+  text("pair-countdown", "Waiting for approval (up to " + seconds + "s)");
 }
 
 let pairKnownIds = new Set();
 async function claimPairing(event) {
   event.preventDefault();
   const epoch = state.epoch;
+  const generation = pairGeneration;
   $("pair-submit").disabled = true;
   text("pair-status", "");
   try {
     const { id, secret } = parsePairing($("pair-link").value, location.origin);
     pairKnownIds = new Set(state.vehicles.map((vehicle) => vehicle.id));
     await api(`/v1/pairings/${id}/claim`, { method: "POST", body: JSON.stringify({ qr_secret: secret }) });
-    if (epoch !== state.epoch) return;
+    if (epoch !== state.epoch || generation !== pairGeneration || !$("pair-dialog").open) return;
     $("pair-link").value = "";
     stopCamera();
-    text("pair-status", "One more step: confirm pairing on your head unit. Keep this screen open.");
+    text("pair-status", "Pairing claimed. Approve this account on your head unit.");
     pairDeadline = Date.now() + 120000;
+    renderPairCountdown();
     schedulePoll();
   } catch (error) {
-    if (epoch === state.epoch) {
+    if (epoch === state.epoch && generation === pairGeneration && $("pair-dialog").open) {
       text("pair-status", errorMessage(error));
       $("pair-submit").disabled = false;
     }
@@ -609,7 +715,14 @@ $("login-form").addEventListener("submit", async (event) => {
 $("demo-enter").addEventListener("click", () => openDashboard(true));
 $("demo-exit").addEventListener("click", showLogin);
 $("logout-button").addEventListener("click", logout);
-$("account-button").addEventListener("click", () => switchTab("settings"));
+$("settings-button").addEventListener("click", () => $("settings-dialog").showModal());
+$("sharing-button").addEventListener("click", () => confirmServerAction(false));
+$("unpair-button").addEventListener("click", () => confirmServerAction(true));
+$("server-confirm-apply").addEventListener("click", applyServerAction);
+$("overlay-button").addEventListener("click", () => setOverlay(!state.overlay));
+$("overlay-close").addEventListener("click", () => setOverlay(false));
+$("overlay-opacity").addEventListener("input", renderOverlay);
+$("hardware-search").addEventListener("input", (event) => renderHardware(event.target.value));
 $("refresh-button").addEventListener("click", async () => {
   if (state.demo) { toast("Demo preview. Sign in to receive live readings."); return; }
   await refresh({ feedback: true });
@@ -618,11 +731,12 @@ $("refresh-button").addEventListener("click", async () => {
 $("vehicle-select").addEventListener("change", async (event) => {
   state.selected = event.target.value;
   state.vehicle = null;
+  state.history = [];
   state.target = null;
   state.dirty = false;
   state.epoch += 1;
   text("command-status", "");
-  updateControls();
+  renderVehicle();
   await refresh();
   schedulePoll();
 });
@@ -634,7 +748,7 @@ $("auto-button").addEventListener("click", () => sendCommand("climate.auto", { e
 $("temp-minus").addEventListener("click", () => adjustTemperature(-1));
 $("temp-plus").addEventListener("click", () => adjustTemperature(1));
 $("temperature-apply").addEventListener("click", () => sendCommand("climate.temperature", { zone: "driver", celsius: state.target }));
-for (const id of ["pair-open", "empty-pair", "settings-pair"]) $(id).addEventListener("click", openPairing);
+for (const id of ["pair-open", "empty-pair"]) $(id).addEventListener("click", openPairing);
 $("pair-form").addEventListener("submit", claimPairing);
 $("scan-button").addEventListener("click", startCamera);
 $("scan-stop").addEventListener("click", stopCamera);
@@ -651,7 +765,12 @@ $("pair-dialog").addEventListener("paste", (event) => {
   event.preventDefault();
   readPairingImage(file);
 });
-$("pair-dialog").addEventListener("close", () => { stopCamera(); pairDeadline = 0; $("pair-link").value = ""; });
+$("pair-dialog").addEventListener("close", () => {
+  pairGeneration += 1;
+  stopCamera();
+  pairDeadline = 0;
+  $("pair-link").value = "";
+});
 document.querySelectorAll(".dialog-close").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
 document.querySelectorAll(".install-trigger").forEach((button) => button.addEventListener("click", install));
 window.addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); installPrompt = event; });
@@ -660,7 +779,12 @@ window.addEventListener("dicar-session-expired", () => { showLogin(); text("logi
 window.addEventListener("offline", () => {
   state.connected = false;
   clearTimeout(pollTimer);
-  if (!$("app-view").hidden) { renderConnection(); updateControls(); }
+  if (!$("app-view").hidden) {
+    text("network-banner", "Connection lost. Showing the last received state.");
+    renderConnection();
+    updateControls();
+    renderServer();
+  }
 });
 window.addEventListener("online", async () => { await refresh(); schedulePoll(); });
 document.addEventListener("visibilitychange", async () => {
@@ -669,12 +793,19 @@ document.addEventListener("visibilitychange", async () => {
   else { renderConnection(); updateControls(); await refresh(); schedulePoll(); }
 });
 setInterval(() => {
-  if (!$("app-view").hidden && !document.hidden) { renderConnection(); updateControls(); }
+  if (!$("app-view").hidden && !document.hidden) {
+    renderConnection();
+    updateControls();
+    renderPairCountdown();
+  }
 }, 1000);
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
     .catch(() => toast("Offline setup is unavailable. DiCar still works while connected."));
 }
+restorePreferences();
+rows("hardware-summary", ["CPU", "Memory", "Memory usage", "Highest temperature", "Uptime"].map((label) => [label, "—"]));
+renderHardware();
 if (new URLSearchParams(location.search).get("demo") === "1") openDashboard(true);
 else if (hasSession()) openDashboard();

@@ -16,8 +16,16 @@ def test_mobile_app_shell_and_assets(client):
         assert client.get(asset).status_code == 200, asset
     assert 'icons.svg#logo"' not in response.text
     assert '/app-assets/car.png' in response.text
-    for asset in ("qr.js", "vendor/jsqr.js", "vendor/jsqr-LICENSE.txt"):
+    for asset in ("dashboard.js", "qr.js", "vendor/jsqr.js", "vendor/jsqr-LICENSE.txt"):
         assert client.get("/app-assets/" + asset).status_code == 200
+
+
+def test_head_unit_navigation_and_settings(client):
+    response = client.get("/")
+    assert re.findall(r'data-tab="([a-z]+)"', response.text) == [
+        "twin", "cards", "hardware", "server",
+    ]
+    assert '<dialog id="settings-dialog"' in response.text
 
 
 def test_pwa_manifest_icons_and_root_worker(client):
@@ -38,6 +46,8 @@ def test_pwa_manifest_icons_and_root_worker(client):
     assert "javascript" in worker.headers["content-type"]
     assert worker.headers["cache-control"] == "no-store"
     assert worker.headers["service-worker-allowed"] == "/"
+    assert '"/app-assets/v4/dashboard.js"' in worker.text
+    assert client.get("/app-assets/v4/dashboard.js").status_code == 200
 
 
 def test_web_does_not_shadow_api_or_expose_source(client):
