@@ -2,7 +2,7 @@
 
 Python 3.12+ FastAPI backend for independently hosted DiCar clients. Charging telemetry is the primary read-only flow: battery percentage, estimated range, charging and connector status, with explicit freshness and connection metadata.
 
-See [self-hosting](docs/self-hosting.md), [protocol v1](docs/protocol-v1.md), and the [source specification](docs/server-specification.md).
+See [self-hosting](docs/self-hosting.md), [head-unit integration and authorization](docs/head-unit-integration.md), [protocol v1](docs/protocol-v1.md), and the [source specification](docs/server-specification.md).
 
 The same container serves the mobile-friendly web app at `/`: owner sign-in, pairing, vehicle and charging status, guarded climate controls, and a clearly marked demo. The installable PWA caches only its public interface for offline use; live data and controls require a connection. No separate frontend build or hosting service is needed.
 

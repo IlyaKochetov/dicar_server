@@ -14,6 +14,10 @@ def test_mobile_app_shell_and_assets(client):
     assert assets
     for asset in assets:
         assert client.get(asset).status_code == 200, asset
+    assert 'icons.svg#logo"' not in response.text
+    assert '/app-assets/car.png' in response.text
+    for asset in ("qr.js", "vendor/jsqr.js", "vendor/jsqr-LICENSE.txt"):
+        assert client.get("/app-assets/" + asset).status_code == 200
 
 
 def test_pwa_manifest_icons_and_root_worker(client):

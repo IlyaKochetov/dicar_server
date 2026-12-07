@@ -18,15 +18,15 @@
   <a class="skip-link" href="#auth-main">Skip to content</a>
   <div id="auth-view" class="auth-layout">
     <div class="auth-art">
-      <a class="brand" href="/" aria-label="DiCar home"><svg class="brand-icon"><use href="/app-assets/icons.svg#logo"></use></svg>di<span>car</span><span class="brand-tag">REMOTE</span></a>
+      <a class="brand" href="/" aria-label="DiCar home">DiCar<span class="brand-tag">REMOTE</span></a>
       <div class="auth-intro"><span class="eyebrow">A CLOSER CONNECTION</span><h1>Your car.<br>Within reach.</h1><p>A little more comfort.<br>A little less distance.</p></div>
-      <img class="auth-car" src="/app-assets/car.svg" alt="Illustration of a silver electric crossover">
+      <img class="auth-car" src="/app-assets/car.png" alt="Blue BYD crossover">
       <span class="auth-caption"><svg class="icon"><use href="/app-assets/icons.svg#shield"></use></svg> Your car. Your server. Your control.</span>
     </div>
     <main class="auth-panel" id="auth-main" tabindex="-1">
       <div class="auth-card">
         <span class="eyebrow accent">WELCOME TO DICAR</span>
-        <h2>Make yourself<br>comfortable.</h2>
+        <h2>Make yourself<br> comfortable.</h2>
         <p class="muted">Sign in to connect with your head unit.</p>
         <form id="login-form">
           <label for="email">Email address</label>
@@ -46,7 +46,7 @@
 
   <div id="app-view" class="app-layout" hidden>
     <aside class="sidebar">
-      <a class="brand" href="/" aria-label="DiCar home"><svg class="brand-icon"><use href="/app-assets/icons.svg#logo"></use></svg>di<span>car</span></a>
+      <a class="brand" href="/" aria-label="DiCar home">DiCar</a>
       <span class="sidebar-caption">YOUR EVERYDAY COMPANION</span>
       <nav class="navigation" aria-label="Main navigation">
         <button data-tab="overview" class="nav-item active" aria-current="page"><svg class="icon"><use href="/app-assets/icons.svg#home"></use></svg><span>Overview</span></button>
@@ -58,7 +58,7 @@
     </aside>
     <div class="workspace">
       <header class="topbar">
-        <a class="brand mobile-brand" href="/" aria-label="DiCar home"><svg class="brand-icon"><use href="/app-assets/icons.svg#logo"></use></svg>di<span>car</span></a>
+        <a class="brand mobile-brand" href="/" aria-label="DiCar home">DiCar</a>
         <div class="breadcrumb">Your garage <span>/</span> <strong id="breadcrumb-name">Overview</strong></div>
         <div class="topbar-actions"><span id="demo-badge" class="demo-badge" hidden>DEMO</span><button id="pair-open" class="icon-button" aria-label="Pair a head unit"><svg class="icon"><use href="/app-assets/icons.svg#plus"></use></svg></button><button class="avatar" id="account-button" aria-label="Account settings">D</button></div>
       </header>
@@ -72,7 +72,7 @@
           <div class="dashboard-grid">
             <section class="panel vehicle-hero" data-show="overview vehicle" aria-label="Vehicle overview">
               <div class="hero-heading"><span class="eyebrow">THE WORLD CAN WAIT.</span><span class="gear-badge" id="gear-badge">—</span></div>
-              <div class="vehicle-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><img src="/app-assets/car.svg" alt="Illustration of an electric crossover (not a vehicle photo)"><span class="art-label">ELECTRIC. CONNECTED. YOURS.</span></div>
+              <div class="vehicle-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><img src="/app-assets/car.png" alt="Blue BYD crossover (reference image)"><span class="art-label">ELECTRIC. CONNECTED. YOURS.</span></div>
               <div class="hero-metrics"><div><span class="metric-caption"><svg class="icon"><use href="/app-assets/icons.svg#battery"></use></svg> Battery</span><strong><span id="soc-value">—</span><small>%</small></strong><div class="battery-track"><span id="battery-fill"></span></div></div><div><span class="metric-caption">Electric range</span><strong><span id="range-value">—</span><small>km</small></strong><span class="metric-footnote">Vehicle estimate</span></div><div class="hero-temp"><span class="metric-caption">Outside</span><strong><span id="outside-value">—</span><small>°C</small></strong><span class="metric-footnote" id="drive-mode">—</span></div></div>
               <div class="hero-footer"><span><svg class="icon"><use href="/app-assets/icons.svg#signal"></use></svg><span id="freshness-label">Waiting for telemetry</span></span><span id="source-label">—</span></div>
             </section>
@@ -104,7 +104,23 @@
     </div>
   </div>
 
-  <dialog id="pair-dialog"><div class="dialog-heading"><span class="tile-icon mint"><svg class="icon"><use href="/app-assets/icons.svg#scan"></use></svg></span><button class="icon-button dialog-close" aria-label="Close pairing"><svg class="icon"><use href="/app-assets/icons.svg#close"></use></svg></button></div><h2>Let’s get connected.</h2><p class="muted">Open pairing on your head unit. Scan its QR code or paste the pairing link it displays.</p><button id="scan-button" class="button secondary full" hidden><svg class="icon"><use href="/app-assets/icons.svg#scan"></use></svg> Scan QR code</button><video id="scanner" playsinline muted hidden></video><form id="pair-form"><label for="pair-link">Pairing link</label><textarea id="pair-link" rows="3" placeholder="dicar://pair?server=…&pairing_id=…&qr_secret=…" required autocomplete="off" spellcheck="false"></textarea><p class="small-note">The link must belong to this server. Pairing codes expire after two minutes.</p><p id="pair-status" role="status" class="form-error"></p><button id="pair-submit" class="button primary full" type="submit">Connect head unit</button></form></dialog>
+  <dialog id="pair-dialog">
+    <div class="dialog-heading"><span class="tile-icon mint"><svg class="icon"><use href="/app-assets/icons.svg#scan"></use></svg></span><button class="icon-button dialog-close" aria-label="Close pairing"><svg class="icon"><use href="/app-assets/icons.svg#close"></use></svg></button></div>
+    <h2>Let’s get connected.</h2>
+    <p class="muted">Open pairing on your head unit. Scan its QR code, upload a screenshot, or paste a QR image.</p>
+    <button id="scan-button" class="button secondary full" type="button"><svg class="icon"><use href="/app-assets/icons.svg#scan"></use></svg> Scan with camera</button>
+    <div class="qr-image-actions"><button id="qr-upload-button" class="button secondary" type="button">Upload image</button><button id="qr-paste-button" class="button secondary" type="button">Paste image</button></div>
+    <input id="qr-image" class="sr-only" type="file" accept="image/*" tabindex="-1" aria-label="Choose a QR image">
+    <video id="scanner" playsinline muted hidden></video>
+    <button id="scan-stop" class="text-button" type="button" hidden>Stop camera</button>
+    <form id="pair-form">
+      <label for="pair-link">Pairing link or pasted QR image</label>
+      <textarea id="pair-link" rows="3" placeholder="Paste a QR image or dicar://pair?…" required autocomplete="off" spellcheck="false"></textarea>
+      <p class="small-note">Images are decoded on your phone. The code must belong to this server and expires after two minutes.</p>
+      <p id="pair-status" role="status" class="form-error"></p>
+      <button id="pair-submit" class="button primary full" type="submit">Connect head unit</button>
+    </form>
+  </dialog>
   <dialog id="install-dialog"><div class="dialog-heading"><span class="tile-icon mint"><svg class="icon"><use href="/app-assets/icons.svg#download"></use></svg></span><button class="icon-button dialog-close" aria-label="Close installation instructions"><svg class="icon"><use href="/app-assets/icons.svg#close"></use></svg></button></div><h2>A place on your home screen.</h2><p class="muted">On iPhone or iPad, open DiCar in Safari. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</p><p class="muted">On Android, use your browser’s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p><p class="small-note">Installation requires HTTPS or localhost and a supporting browser. The interface opens offline; vehicle data and controls need a connection.</p></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <noscript><p class="noscript">Enable JavaScript to sign in and communicate with your head unit.</p></noscript>

@@ -2,6 +2,10 @@
 
 All authentication uses `Authorization: Bearer ...` headers. Never put credentials in URLs or logs. Production requires HTTPS/WSS. Vehicle and owner credentials are separate. State fields follow the [updated vehicle catalog](remote-vehicle-catalog.md); this document defines the concrete transport and capability messages.
 
+For the car-side implementation flow, credential storage, pairing examples,
+authorization boundaries and recovery behavior, see the
+[head-unit integration guide](head-unit-integration.md).
+
 ## Charging status (primary flow)
 
 A paired car opens `/v1/ws/car` with its device credential, then sends this message approximately every 10 seconds and on significant changes:

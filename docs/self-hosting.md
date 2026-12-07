@@ -45,7 +45,28 @@ in each Compose command. Continue using the Apache override for subsequent
 operations; when following the upgrade sequence below, start `api` only in the
 last command, rather than `api caddy`.
 
-Install the virtual host, then edit its hostname, certificate paths and, if port
+If the hostname has no certificate yet, first install the
+[HTTP-only bootstrap virtual host](../deploy/apache-bootstrap.conf). Install
+Certbot through your distribution's package manager if it is not already available.
+Ensure the hostname's DNS records resolve to this server and public TCP port 80
+is reachable. Replace the hostname in these commands:
+
+```bash
+sudo install -d -m 0755 /var/www/letsencrypt/.well-known/acme-challenge
+sudo install -m 0644 deploy/apache-bootstrap.conf /etc/apache2/sites-available/dicar.conf
+sudoedit /etc/apache2/sites-available/dicar.conf
+sudo a2ensite dicar.conf
+sudo apache2ctl configtest && sudo systemctl reload apache2
+sudo certbot certonly --webroot -w /var/www/letsencrypt -d dicar.your-domain.tld
+```
+
+If the HTTPS virtual host is already enabled and fails because its certificate is
+missing, replace that same site's configuration with the bootstrap template first;
+do not leave the broken HTTPS configuration enabled under a second filename.
+The bootstrap serves certificate challenges only; it does not expose the app.
+After issuance, use `sudo certbot certificates` to confirm the certificate paths.
+
+Install the HTTPS virtual host, then edit its hostname, certificate paths and, if port
 8000 is occupied, the upstream port in both proxy directives and the host port
 in `compose.apache.yml` (keep the container port at 8000):
 
@@ -60,9 +81,19 @@ sudo systemctl reload apache2
 curl --fail https://dicar.your-domain.tld/healthz
 ```
 
-Obtain the certificate through your existing certificate management process
-before enabling the virtual host, and ensure renewal reloads Apache. The template
-uses Let's Encrypt certificate paths; it does not provision certificates. Apache
+Obtain the certificate before enabling the HTTPS virtual host, and ensure renewal
+reloads Apache. The template keeps HTTP certificate challenges available for
+[Certbot webroot renewal](https://eff-certbot.readthedocs.io/en/stable/using.html#webroot).
+If using Certbot, enable its scheduled renewal and install a deploy hook:
+
+```bash
+sudo install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
+printf '%s\n' '#!/bin/sh' 'systemctl reload apache2' | sudo tee /etc/letsencrypt/renewal-hooks/deploy/reload-apache.sh > /dev/null
+sudo chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/reload-apache.sh
+sudo certbot renew --dry-run
+```
+
+The HTTPS template uses Let's Encrypt certificate paths. Apache
 must already listen on ports 80/443. On other distributions, adapt the installation
 paths, log directory, module enablement and service name.
 

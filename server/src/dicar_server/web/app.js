@@ -1,5 +1,6 @@
 import { api, clearSession, errorMessage, hasSession, signIn } from "./api.js";
 import { availability, closures, demoVehicle, fresh, number, parsePairing, temperatureStep } from "./model.js";
+import { decodeImageFile, decodeSource } from "./qr.js";
 
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
@@ -467,22 +468,62 @@ function stopCamera() {
   camera = null;
   $("scanner").srcObject = null;
   show("scanner", false);
+  show("scan-stop", false);
 }
 
-async function scanFrame(detector) {
+function acceptQRCode(value) {
+  parsePairing(value, location.origin);
+  $("pair-link").value = value;
+  stopCamera();
+  text("pair-status", "QR code read. Tap Connect head unit to continue.");
+}
+
+async function readPairingImage(file) {
+  stopCamera();
+  const generation = cameraGeneration;
+  text("pair-status", "Reading QR image…");
+  try {
+    const value = await decodeImageFile(file);
+    if (generation !== cameraGeneration || !$("pair-dialog").open) return;
+    if (!value) throw new Error("No QR code found. Choose a clear image with the entire code visible.");
+    acceptQRCode(value);
+  } catch (error) {
+    if (generation === cameraGeneration) text("pair-status", errorMessage(error));
+  }
+}
+
+async function pasteQRImage() {
+  const generation = cameraGeneration;
+  if (!navigator.clipboard?.read) {
+    text("pair-status", "Paste an image into the pairing field using your browser’s Paste command, or choose Upload image.");
+    $("pair-link").focus();
+    return;
+  }
+  try {
+    const items = await navigator.clipboard.read();
+    if (generation !== cameraGeneration || !$("pair-dialog").open) return;
+    for (const item of items) {
+      const type = item.types.find((value) => value.startsWith("image/"));
+      if (type) { await readPairingImage(await item.getType(type)); return; }
+    }
+    text("pair-status", "Your clipboard has no image. Copy the QR image or choose Upload image.");
+  } catch {
+    text("pair-status", "Clipboard access unavailable. Paste directly into the pairing field or choose Upload image.");
+  }
+}
+
+function scanFrame() {
   if (!camera || !$("pair-dialog").open) return;
   try {
-    const codes = await detector.detect($("scanner"));
-    if (codes.length) {
-      $("pair-link").value = codes[0].rawValue;
-      stopCamera();
-      toast("QR code read. Tap Connect head unit to continue.");
+    const value = decodeSource($("scanner"));
+    if (value) {
+      acceptQRCode(value);
       return;
     }
-    scanTimer = setTimeout(() => scanFrame(detector), 350);
-  } catch {
+    scanTimer = setTimeout(scanFrame, 350);
+  } catch (error) {
     stopCamera();
-    text("pair-status", "QR scanning is unavailable. Paste the pairing link instead.");
+    text("pair-status", errorMessage(error));
   }
 }
 
@@ -491,7 +532,9 @@ async function startCamera() {
   const generation = cameraGeneration;
   $("scan-button").disabled = true;
   try {
-    const detector = new BarcodeDetector({ formats: ["qr_code"] });
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("Camera access needs HTTPS and a supported browser. You can upload or paste a QR image instead.");
+    }
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
     if (generation !== cameraGeneration || document.hidden || !$("pair-dialog").open) {
       stream.getTracks().forEach((track) => track.stop());
@@ -500,11 +543,17 @@ async function startCamera() {
     camera = stream;
     $("scanner").srcObject = stream;
     show("scanner", true);
+    show("scan-stop", true);
     await $("scanner").play();
-    scanFrame(detector);
-  } catch {
+    scanFrame();
+  } catch (error) {
     stopCamera();
-    text("pair-status", "Camera unavailable. Allow camera access or paste the pairing link.");
+    const messages = {
+      NotAllowedError: "Camera permission was denied. Allow camera access, or upload/paste the QR image.",
+      NotFoundError: "No camera found. Upload or paste the QR image instead.",
+      NotReadableError: "The camera is busy. Close other camera apps, or upload/paste the QR image.",
+    };
+    text("pair-status", messages[error.name] || errorMessage(error));
   } finally {
     $("scan-button").disabled = false;
   }
@@ -576,6 +625,20 @@ $("temperature-apply").addEventListener("click", () => sendCommand("climate.temp
 for (const id of ["pair-open", "empty-pair", "settings-pair"]) $(id).addEventListener("click", openPairing);
 $("pair-form").addEventListener("submit", claimPairing);
 $("scan-button").addEventListener("click", startCamera);
+$("scan-stop").addEventListener("click", stopCamera);
+$("qr-upload-button").addEventListener("click", () => $("qr-image").click());
+$("qr-image").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (file) readPairingImage(file);
+});
+$("qr-paste-button").addEventListener("click", pasteQRImage);
+$("pair-dialog").addEventListener("paste", (event) => {
+  const file = [...(event.clipboardData?.files || [])].find((item) => item.type.startsWith("image/"));
+  if (!file) return;
+  event.preventDefault();
+  readPairingImage(file);
+});
 $("pair-dialog").addEventListener("close", () => { stopCamera(); pairDeadline = 0; $("pair-link").value = ""; });
 document.querySelectorAll(".dialog-close").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
 document.querySelectorAll(".install-trigger").forEach((button) => button.addEventListener("click", install));
@@ -597,9 +660,6 @@ setInterval(() => {
   if (!$("app-view").hidden && !document.hidden) { renderConnection(); updateControls(); }
 }, 1000);
 
-if ("BarcodeDetector" in window && navigator.mediaDevices?.getUserMedia) {
-  BarcodeDetector.getSupportedFormats().then((formats) => show("scan-button", formats.includes("qr_code"))).catch(() => {});
-}
 if ("serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
     .catch(() => toast("Offline setup is unavailable. DiCar still works while connected."));
