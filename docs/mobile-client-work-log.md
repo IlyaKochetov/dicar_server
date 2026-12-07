@@ -105,3 +105,41 @@ physical phones, and OS-level PWA installation were not tested. No wheel or Dock
 image was built: the active project environment lacks setuptools/build/wheel,
 and the system setuptools 68.1.2 is below the project's configured minimum 75.
 No database migration, commit, push, deployment, or worktree removal was performed.
+
+## Photo, branding, and QR correction (2026-12-07)
+
+- Re-read UB Mode and inspected the active implementation and working tree.
+  Preserved unrelated Apache/deployment and self-hosting edits.
+- Copied the supplied blue-car PNG byte-for-byte to `web/car.png`, replaced both
+  illustration references, and removed the old SVG. Used the original white
+  backdrop with a responsive layout; checked screenshots to correct photo/text
+  overlap and a missing space in the mobile sign-in heading.
+- Removed the invented mark from all DiCar labels and the SVG sprite. Replaced
+  installation monograms with the existing generic car glyph.
+- Confirmed the pairing defect: the old camera button depended on native
+  `BarcodeDetector`, and the textarea only accepted text. Added `web/qr.js` and
+  bundled unchanged jsQR 1.4.0 with Apache license and verified SHA-512 package
+  integrity. The browser decoder is self-hosted, with no runtime CDN request.
+- Added explicit camera, file upload, and clipboard image controls, plus direct
+  image paste. Reused the same decoder for all inputs and retained exact-server
+  validation and physical confirmation. Added camera stop/error feedback and
+  cleanup. QR images remain on the device.
+- Added a genuine encoded QR fixture and decoder/file validation regression tests.
+  Added package-data coverage for the vendor directory and bumped the public PWA
+  cache to v2, including the decoder and replacement photo.
+- Validation: 3 focused web contract tests and 3 QR tests passed; the changed test
+  file passed Ruff and the client passed JavaScript syntax checking. Chromium
+  verified 390/1440 layouts, original-photo display, plain branding, actual file
+  upload, direct image paste, the Clipboard API button, no-QR feedback, simulated
+  camera decoding without BarcodeDetector, camera cleanup, and physical pairing.
+  There were no JavaScript/CSP errors. Physical cameras and Safari were not tested.
+- UB checks: crapper ran without coverage-backed CRAP scoring. The installed dryer
+  reported “No source files to analyze” for these JavaScript files, so no duplicate
+  scan pass is claimed. Focused mutation testing killed 5/6 selected QR mutations;
+  the remaining `??` to `||` change is equivalent for nonempty pairing payloads
+  and no-code results. DOM/image operations were verified in Chromium.
+- Updated `docs/mobile-client.md`. Screenshot previews are
+  `/tmp/dicar-intro-updated-390.png` and `/tmp/dicar-intro-updated-1440.png`.
+  No commit, push, deployment, backend relay change, or broad test suite was run.
+  Rebuild/recreate the API and close/reopen all DiCar tabs to activate the updated
+  service worker assets.

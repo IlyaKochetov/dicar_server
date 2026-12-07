@@ -10,13 +10,19 @@ Assets ship inside the Python package and the existing Docker image.
 1. Open your server's HTTPS origin in a current mobile browser.
 2. Sign in with an owner account created using `dicar-admin create-owner`.
 3. Choose **Pair a head unit**, then open pairing on the head unit.
-4. Scan its QR code when the browser supports native QR detection, or paste its
-   complete `dicar://pair?...` link. The server origin must match this web app.
+4. Scan its QR code with the camera, upload a QR screenshot, paste a QR image,
+   or paste its complete `dicar://pair?...` link. The server origin must match this web app.
 5. Physically confirm pairing in the car. The vehicle appears automatically.
 
-Pairing links expire after two minutes. Camera scanning is progressive enhancement
-using `BarcodeDetector`; browsers without native QR detection use the paste field.
-Camera access stops when the pairing dialog closes or the page is hidden. The web
+Pairing links expire after two minutes. Camera frames and uploaded/pasted images
+use the locally bundled [jsQR 1.4.0 decoder](https://github.com/cozmo/jsQR), without
+requiring the browser’s native `BarcodeDetector`. QR images are decoded locally
+and are not uploaded or cached. Images up to 12 MB are accepted; use PNG, JPEG,
+or WebP when the browser cannot open another format. The Paste image button uses
+the Clipboard API; direct image paste and file upload remain available when
+clipboard permission is denied or that API is unavailable. Camera access requires
+HTTPS (or localhost), a camera, and permission. Camera access stops after a code
+is read, on Stop camera, when the pairing dialog closes, or when the page is hidden. The web
 client never receives the car's device credential or confirms pairing remotely.
 A compatible head-unit client is required; this repository does not implement the
 Android integration or vehicle-local safety checks.
@@ -27,7 +33,9 @@ Overview shows charging, signed battery power, connector state, battery percenta
 estimated electric range, cabin/outside temperatures, closures, tires, and odometer.
 Vehicle shows additional readings with per-field quality. Missing values remain
 unavailable; incomplete door/window data never implies all closures are closed.
-The crossover image is an illustration, not an identification of the paired model.
+The crossover photo is the supplied reference image, not identification of the
+paired model. DiCar is displayed as plain text; installation icons use the generic
+car glyph from the existing interface icon set.
 
 Authenticated REST polling runs every five seconds after each completed refresh
 while the page is visible. Returning to the page refreshes immediately. Browser
@@ -101,3 +109,10 @@ It covered demo navigation, real login and pairing, live command dispatch,
 confirmed and unconfirmed results, offline controls, offline reload, API cache
 exclusion, sign-out, and JavaScript/CSP errors. Physical-device installation,
 Safari, camera permissions, and actual vehicle execution were not tested.
+
+The photo and QR correction was verified in Chromium at 390/1440 pixels using
+a real QR fixture: file upload, direct image paste, the Clipboard API paste button,
+a simulated camera feed with native `BarcodeDetector` absent, camera teardown,
+and physical-confirmation pairing all passed. Physical phone cameras and Safari
+remain untested. The bundled jsQR source is unchanged, with its Apache-2.0 license
+and verified npm package integrity recorded under `web/vendor/`.
