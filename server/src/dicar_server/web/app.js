@@ -277,25 +277,37 @@ function renderVehicle() {
   renderObservations(data);
 }
 
-async function refresh() {
+async function refresh({ feedback = false } = {}) {
   if (!canPoll()) return;
   if (refreshTask?.epoch === state.epoch) return;
   const task = { epoch: state.epoch };
   refreshTask = task;
   $("refresh-button").disabled = true;
+  if (feedback) {
+    $("refresh-button").setAttribute("aria-busy", "true");
+    toast("Checking latest telemetry…");
+  }
+  const previousObservation = state.vehicle?.observed_at;
   try {
     const vehicles = await api("/v1/vehicles");
     if (task.epoch !== state.epoch) return;
     state.vehicles = vehicles;
     selectAvailableVehicle(vehicles);
     await refreshSelectedVehicle(task.epoch);
+    if (feedback && task.epoch === state.epoch) {
+      toast(state.vehicle?.observed_at === previousObservation && state.vehicle
+        ? "Latest snapshot checked. No newer telemetry from the head unit yet."
+        : "Vehicle status refreshed.");
+    }
   } catch (error) {
     if (task.epoch !== state.epoch) return;
     handleRefreshError(error);
+    if (feedback) toast(errorMessage(error));
   } finally {
     if (refreshTask === task) {
       refreshTask = null;
       $("refresh-button").disabled = false;
+      $("refresh-button").removeAttribute("aria-busy");
     }
   }
 }
@@ -600,7 +612,7 @@ $("logout-button").addEventListener("click", logout);
 $("account-button").addEventListener("click", () => switchTab("settings"));
 $("refresh-button").addEventListener("click", async () => {
   if (state.demo) { toast("Demo preview. Sign in to receive live readings."); return; }
-  await refresh();
+  await refresh({ feedback: true });
   schedulePoll();
 });
 $("vehicle-select").addEventListener("change", async (event) => {

@@ -659,6 +659,14 @@ textarea {
   color:#9eadae;
 }
 
+.refresh-button[aria-busy="true"] .icon {
+  animation:refresh-spin 1s linear infinite;
+}
+
+@keyframes refresh-spin {
+  to { transform:rotate(360deg); }
+}
+
 .vehicle-toolbar {
   display:flex;
   align-items:center;

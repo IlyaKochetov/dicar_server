@@ -1,4 +1,4 @@
-const CACHE = "dicar-shell-v2";
+const CACHE = "dicar-shell-v3";
 const SHELL = ["/", "/app-assets/app.css", "/app-assets/app.js", "/app-assets/model.js",
   "/app-assets/api.js", "/app-assets/qr.js", "/app-assets/vendor/jsqr.js",
   "/app-assets/car.png", "/app-assets/icons.svg",

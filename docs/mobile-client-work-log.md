@@ -164,3 +164,22 @@ No database migration, commit, push, deployment, or worktree removal was perform
 - UB tools: crapper found no named functions to score; the installed dryer does
   not analyze this JavaScript file; mutator found zero mutation sites. No quality
   pass beyond the executed configuration and lifecycle checks is claimed.
+
+## Manual refresh feedback (2026-12-07)
+
+- Reproduced the reported no-op appearance in Chrome: the Refresh button sent
+  both vehicle GET requests successfully (200), but gave no completion feedback
+  when the server returned the same observation.
+- Added manual-only progress, an accessible busy state and rotating icon, plus
+  completion messages distinguishing new and unchanged snapshots. Request errors
+  now also appear in the manual refresh notification. Background polling stays silent.
+- Incremented the packaged shell cache to v3 for the changed JavaScript and CSS.
+- A focused Node VM check executed the refresh handler and request flow for new
+  and unchanged snapshots, failures, and automatic polling; all passed. It fails
+  against the previous source because busy feedback is absent. Syntax and diff
+  checks passed. The temporary check is /tmp/dicar-refresh-check.cjs.
+- Crapper ran complexity-only (no coverage-backed CRAP score). Installed dryer and
+  mutator do not analyze these JavaScript files; no duplication or mutation pass
+  is claimed. No broad suite was run.
+- Chrome confirmed the live server still serves the previous JavaScript. Changes
+  are local and require deployment; no commit, push or live deployment was done.
