@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from fractions import Fraction
 from typing import Annotated, Literal
@@ -30,6 +31,7 @@ Quality = Literal["measured", "derived", "unknown"]
 EXTENDED_FIELDS = frozenset(
     {"altitude_m", "trip_distance_km", "trip_electric_kwh_per_100km", "trip_fuel_l_per_100km"}
 )
+HEAD_UNIT_FIELDS = frozenset({"gps_position", "hardware_info"})
 LEGACY_FIELDS = {
     "range_km": "electric_range_km",
     "cabin_temp_c": "inside_temp_c",
@@ -86,6 +88,39 @@ class Radar(Model):
 
 
 SeatLevel = Annotated[int, Field(strict=True, ge=0, le=3)]
+NonnegativeInteger = Annotated[int, Field(strict=True, ge=0)]
+ModelName = Annotated[str, Field(strict=True, max_length=128)]
+
+
+class HeadUnitObservation(Model):
+    observed_at: AwareDatetime
+
+    @field_validator("observed_at", mode="before")
+    @classmethod
+    def require_utc_timestamp(cls, value: object) -> object:
+        if not isinstance(value, str) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt]"
+            r"[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:[Zz]|\+00:00)",
+            value,
+        ):
+            raise ValueError("Observation timestamp must be UTC RFC 3339")
+        return value
+
+
+class GpsPosition(HeadUnitObservation):
+    latitude_deg: Number = Field(ge=-90, le=90)
+    longitude_deg: Number = Field(ge=-180, le=180)
+    accuracy_m: Number | None = Field(default=None, ge=0)
+
+
+class HardwareInfo(HeadUnitObservation):
+    device_model: ModelName | None = None
+    cpu_model: ModelName | None = None
+    cpu_usage_percent: Percent | None = None
+    ram_total_bytes: NonnegativeInteger | None = None
+    ram_available_bytes: NonnegativeInteger | None = None
+    max_temperature_c: Number | None = None
+    uptime_s: NonnegativeInteger | None = None
 
 
 class State(Model):
@@ -155,6 +190,8 @@ class State(Model):
     altitude_m: Number | None = None
     slope_deg: Number | None = None
     pm25_ug_m3: Number | None = None
+    gps_position: GpsPosition | None = None
+    hardware_info: HardwareInfo | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -189,7 +226,7 @@ class State(Model):
 
     @model_validator(mode="after")
     def quality_fields(self):
-        fields = type(self).model_fields.keys() - {"observed_at", "source", "quality"}
+        fields = type(self).model_fields.keys() - (HEAD_UNIT_FIELDS | {"observed_at", "source", "quality"})
         if self.quality.keys() - fields:
             raise ValueError("Quality keys must reference allowlisted observations")
         return self
@@ -197,7 +234,7 @@ class State(Model):
     @model_serializer(mode="wrap")
     def serialize_state(self, handler: SerializerFunctionWrapHandler):
         data = handler(self)
-        for name in EXTENDED_FIELDS - self.model_fields_set:
+        for name in (EXTENDED_FIELDS | HEAD_UNIT_FIELDS) - self.model_fields_set:
             data.pop(name, None)
         return data
 

@@ -18,7 +18,13 @@ def test_every_catalog_field_has_explicit_schema():
         columns = row.split("|")
         if len(columns) >= 5 and not columns[1].strip().startswith("---"):
             names.update(field.strip() for field in columns[2].split(","))
-    assert set(State.model_fields) == names | {"observed_at", "source", "quality"}
+    assert set(State.model_fields) == names | {
+        "observed_at",
+        "source",
+        "quality",
+        "gps_position",
+        "hardware_info",
+    }
     example = json.loads((DOCS / "examples/vehicle-state-v1.json").read_text(encoding="utf-8"))
     state = State.model_validate(example["payload"])
     assert state.model_dump(mode="json") == example["payload"]

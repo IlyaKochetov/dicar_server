@@ -21,6 +21,7 @@ from dicar_server.db.models import (
 )
 from dicar_server.db.session import check_schema
 from dicar_server.models.protocol import (
+    HEAD_UNIT_FIELDS,
     Account,
     Claim,
     CommandRequest,
@@ -115,7 +116,14 @@ async def discovery(request: Request):
         "display_name": urlsplit(settings.public_url).hostname,
         "public_url": settings.public_url,
         "api_versions": ["v1"],
-        "capabilities": ["charging_status", "state", "climate", "pairing", "mobile_ws"],
+        "capabilities": [
+            "charging_status",
+            "state",
+            "climate",
+            "pairing",
+            "mobile_ws",
+            *sorted(HEAD_UNIT_FIELDS),
+        ],
         "registration_mode": "disabled",
     }
 
@@ -413,7 +421,7 @@ async def update_vehicle_profile(
 @router.get("/v1/vehicles/{vehicle_id}/state", response_model=Snapshot)
 async def state(vehicle_id: UUID, request: Request, who=Depends(identity), db=Depends(session)):
     await owned(db, str(vehicle_id), who[0].id)
-    return await snapshot(request.app, db, str(vehicle_id))
+    return await snapshot(request.app, db, str(vehicle_id), include_head_unit_telemetry=True)
 
 
 @router.delete("/v1/vehicles/{vehicle_id}", status_code=204)
@@ -466,7 +474,10 @@ async def sharing(
         )
         await db.commit()
         await request.app.state.registry.publish(
-            vid, owner_id, "vehicle.state", await snapshot(request.app, db, vid)
+            vid,
+            owner_id,
+            "vehicle.state",
+            await snapshot(request.app, db, vid, include_head_unit_telemetry=True),
         )
     return body
 

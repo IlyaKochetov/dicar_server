@@ -1,11 +1,13 @@
 import time
 
 from dicar_server.db.models import Vehicle, VehicleState
-from dicar_server.models.protocol import EXTENDED_FIELDS, State, utc
+from dicar_server.models.protocol import EXTENDED_FIELDS, HEAD_UNIT_FIELDS, State, utc
 
 
-def shared_state(state: State, extended: bool) -> dict:
-    data = state.model_dump(mode="json")
+def shared_state(state: State, extended: bool, *, include_head_unit_telemetry: bool = True) -> dict:
+    data = state.model_dump(
+        mode="json", exclude=None if include_head_unit_telemetry else set(HEAD_UNIT_FIELDS)
+    )
     if not extended:
         for name in EXTENDED_FIELDS:
             data.pop(name, None)
@@ -13,7 +15,7 @@ def shared_state(state: State, extended: bool) -> dict:
     return data
 
 
-async def snapshot(app, db, vehicle_id: str) -> dict:
+async def snapshot(app, db, vehicle_id: str, *, include_head_unit_telemetry: bool = False) -> dict:
     record = await db.get(VehicleState, vehicle_id)
     vehicle = await db.get(Vehicle, vehicle_id)
     car = app.state.registry.cars.get(vehicle_id)
@@ -37,6 +39,7 @@ async def snapshot(app, db, vehicle_id: str) -> dict:
         "state": shared_state(
             State.model_validate(record.snapshot),
             bool(vehicle and vehicle.extended_sharing_enabled),
+            include_head_unit_telemetry=include_head_unit_telemetry,
         )
         if record
         else None,

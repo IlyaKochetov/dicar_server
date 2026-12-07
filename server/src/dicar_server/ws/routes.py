@@ -116,12 +116,19 @@ async def websocket(socket: WebSocket, role: str):
                         raise ValueError("mobile message type forbidden")
                     sub = Subscription.model_validate(message.payload)
                     vid = str(sub.vehicle_id)
-                    await owned(db, vid, user.id)
-                    subscriptions = registry.mobiles[socket][1]
-                    if len(subscriptions) >= 100 and vid not in subscriptions:
-                        raise ValueError("subscription limit")
-                    subscriptions.add(vid)
-                    await connection.send("vehicle.state", await snapshot(app, db, vid))
+                    owner_id = user.id
+                    await owned(db, vid, owner_id)
+                    async with registry.locks.setdefault(vid, asyncio.Lock()):
+                        await db.rollback()
+                        await owned(db, vid, owner_id)
+                        subscriptions = registry.mobiles[socket][1]
+                        if len(subscriptions) >= 100 and vid not in subscriptions:
+                            raise ValueError("subscription limit")
+                        subscriptions.add(vid)
+                        await connection.send(
+                            "vehicle.state",
+                            await snapshot(app, db, vid, include_head_unit_telemetry=True),
+                        )
                     continue
                 vehicle, _ = await device(db, credential)
                 if registry.cars.get(vehicle.id) is not connection:
@@ -136,17 +143,23 @@ async def websocket(socket: WebSocket, role: str):
                 elif message.type == "vehicle.state":
                     state = State.model_validate(message.payload)
                     observed = state.observed_at.timestamp()
-                    if observed > now + 5:
+                    observations = (state, state.gps_position, state.hardware_info)
+                    if any(
+                        item is not None and item.observed_at.timestamp() > now + 5
+                        for item in observations
+                    ):
                         raise ValueError("future observation")
-                    record = await db.get(VehicleState, vehicle.id)
-                    if record and observed < record.observed_at:
-                        raise ValueError("out of order observation")
                     lock = registry.locks.setdefault(vehicle.id, asyncio.Lock())
                     async with lock:
                         # Serialize consent changes and uploads; re-read consent after waiting.
                         await db.refresh(vehicle)
                         if vehicle.revoked_at:
                             raise ValueError("vehicle revoked")
+                        if registry.cars.get(vehicle.id) is not connection:
+                            break
+                        record = await db.get(VehicleState, vehicle.id)
+                        if record and observed < record.observed_at:
+                            raise ValueError("out of order observation")
                         values = dict(
                             snapshot=shared_state(state, vehicle.extended_sharing_enabled),
                             observed_at=observed,
@@ -162,7 +175,7 @@ async def websocket(socket: WebSocket, role: str):
                             vehicle.id,
                             vehicle.owner_id,
                             "vehicle.state",
-                            await snapshot(app, db, vehicle.id),
+                            await snapshot(app, db, vehicle.id, include_head_unit_telemetry=True),
                         )
                     continue
                 elif message.type == "command.result":

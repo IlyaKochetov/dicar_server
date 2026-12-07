@@ -44,7 +44,7 @@ Host: dicar.example.org
   "display_name": "dicar.example.org",
   "public_url": "https://dicar.example.org",
   "api_versions": ["v1"],
-  "capabilities": ["charging_status", "state", "climate", "pairing", "mobile_ws"],
+  "capabilities": ["charging_status", "state", "climate", "pairing", "mobile_ws", "gps_position", "hardware_info"],
   "registration_mode": "disabled"
 }
 ```
@@ -348,8 +348,17 @@ not evidence that every included value was measured at the same instant.
 
 Obtain explicit consent before enabling remote sharing. Disclose that the
 selected server operator can see decrypted telemetry and retains the latest
-snapshot. Never send GPS, VIN, hardware identifiers or raw source exception text.
+snapshot. Keep VIN, unique hardware identifiers and raw source exception text
+out of the payload.
 Unknown JSON fields are rejected, rather than silently discarded.
+
+Add two separate defaults-off settings for
+[GPS and hardware sharing](protocol-v1.md#optional-gps-and-hardware-sharing).
+Include each object only with local consent and its advertised server capability.
+GPS additionally requires Android location permission. Keep the actual fix or
+sample time when a later snapshot repeats an observation. When consent or
+permission is withdrawn, discard queued observations for the affected category
+and send a replacement without it promptly or when the connection resumes.
 
 Omit `altitude_m`, `trip_distance_km`, `trip_electric_kwh_per_100km` and
 `trip_fuel_l_per_100km`, including their quality entries, unless separately opted

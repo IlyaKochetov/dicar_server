@@ -30,7 +30,7 @@ A paired car opens `/v1/ws/car` with its device credential, then sends this mess
 }
 ```
 
-These values are illustrative. Generate a new UUID and current timezone-aware UTC timestamp for every message. Timestamps must be nondecreasing and within 60 seconds of server time; observations may be older but then are marked stale. Future observations beyond five seconds are rejected. Unknown fields are rejected, including GPS/VIN/serial numbers. Omitted measurements become `null`, never zero. Send full snapshots, not patches.
+These values are illustrative. Generate a new UUID and current timezone-aware UTC timestamp for every message. Timestamps must be nondecreasing and within 60 seconds of server time; observations may be older but then are marked stale. Future observations beyond five seconds are rejected. Unknown fields, including VIN and serial numbers, are rejected. Omitted ordinary measurements become `null`. Send a full replacement snapshot with each update.
 
 `charging_status`: `not_charging`, `charging`, `complete`, or `null`. `charge_connector_connected` is a nullable boolean. Battery percentage is 0–100. Connector presence alone does not imply charging. `battery_current_a` and `battery_power_kw` are positive for discharge and negative for charging. Values remain as reported; the server does not fabricate power or completion estimates. `quality` preserves whether power was measured or derived by the app.
 
@@ -152,12 +152,43 @@ Content-Type: application/json
 
 Response has the same shape. `GET /v1/vehicles/{vehicle_id}` reports the setting. Other owners receive 404; a car credential cannot change it. Setting false immediately purges these fields and their quality entries from the latest snapshot and sends an updated snapshot to subscribed phones. Enabling the setting does not restore previously discarded readings; a new upload is required. Consent updates and uploads are serialized per vehicle. This setting is an additional server guard; the head unit must still obtain its own local sharing consent.
 
+## Optional GPS and hardware sharing
+
+Check `GET /.well-known/dicar` for `gps_position` and `hardware_info` in `capabilities`. Each capability allows the corresponding member in `vehicle.state.payload`. The head unit must default the two local settings to off and obtain consent separately for each. GPS also requires Android location permission. The owner API for extended sharing has no effect on these two categories.
+
+A state payload with both categories enabled can include:
+
+```json
+{
+  "observed_at": "2026-12-07T12:00:00Z",
+  "gps_position": {
+    "observed_at": "2026-12-07T11:59:58Z",
+    "latitude_deg": 0.0,
+    "longitude_deg": 25.0,
+    "accuracy_m": 8.0
+  },
+  "hardware_info": {
+    "observed_at": "2026-12-07T11:59:59Z",
+    "device_model": "Example head unit",
+    "cpu_usage_percent": 20.0,
+    "ram_total_bytes": 4294967296,
+    "uptime_s": 3600
+  }
+}
+```
+
+Each object has its own UTC RFC 3339 `observed_at` and uses the [server specification's field allowlist](server-specification.md#optional-gps-position-and-hardware-info). Omit a category when its setting is off or its server capability is absent. Omit GPS when location permission is missing. While a category is enabled, use `null` when the entire observation is unavailable. Omission clears the stored object on the next accepted snapshot. Send this replacement promptly or on reconnect after an offline opt-out.
+
+Authorized owners receive both objects from `GET /v1/vehicles/{vehicle_id}/state` and subscribed `vehicle.state` events. Replace the previous state on each complete update. Check each observation's own age against the 30-second default freshness threshold and use the connection state to distinguish live data from the cached latest snapshot. Unpairing deletes the snapshot. No GPS or hardware history is kept.
+
 ## Upgrade compatibility
 
 Run `alembic upgrade head` before starting the upgraded API. Existing vehicles
 keep their names and start with color, model, and year unset. The earlier sharing
 migration defaults `extended_sharing_enabled` to false. Existing snapshots are
 normalized on read and replaced by the next upload.
+
+GPS and hardware sharing use the existing snapshot storage and require no new migration.
 
 Legacy input names `range_km`, `cabin_temp_c`, `climate_target_c`, and `connector_status` are accepted and converted to `electric_range_km`, `inside_temp_c`, `driver_target_c`, and `charge_connector_connected`. Do not send both forms together. Responses and relayed state use the updated catalog names. Old `paused`, `fault`, `unknown` charging values and unknown gear become null; new clients must normalize unsupported source values to null before upload.
 

@@ -212,9 +212,9 @@ These are **example values**, not actual readings. JSON field names and enumerat
 
 Publish an allowlisted snapshot approximately every **10 seconds** while active, plus significant changes (with throttling). Include timestamp and source/quality flags. Send `null` for unavailable measurements; do not convert unknown to zero.
 
-### Car → server: optional GPS position and hardware info
+### Optional GPS position and hardware info
 
-This proposed v1 extension adds two optional objects to the `vehicle.state` payload. The [deployed v1 protocol](protocol-v1.md) rejects these fields until the extension is implemented. Servers that accept them advertise `gps_position` and `hardware_info` independently in `/.well-known/dicar` → `capabilities`. The head unit sends each object only when the server advertises its capability and the user enables that category locally.
+The v1 protocol supports two optional objects in the `vehicle.state` payload. Servers that accept them advertise `gps_position` and `hardware_info` independently in `/.well-known/dicar` → `capabilities`. The head unit sends each object only when the server advertises its capability and the user enables that category locally. See the [v1 protocol example](protocol-v1.md#optional-gps-and-hardware-sharing).
 
 | Payload member | Allowlisted fields |
 |---|---|
