@@ -1,0 +1,81 @@
+name: Server
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    env:
+      DICAR_PUBLIC_URL: https://ci.dicar.test
+      DICAR_DATABASE_URL: sqlite+aiosqlite:///./ci.db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: echo "DICAR_SECRET_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: pip install -r requirements-dev.lock && pip install --no-deps -e .
+      - run: ruff check src tests
+      - run: mypy src
+      - run: pytest -q
+      - run: node --test tests/web/*.test.mjs
+      - run: node tests/web/model.test.mjs && node tests/web/api.test.mjs
+      - run: alembic upgrade head && alembic check
+      - run: pip-audit -r requirements-dev.lock
+
+  container:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        database: [sqlite, postgres]
+    env:
+      TEST_DATABASE: ${{ matrix.database }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate disposable deployment credentials
+        run: |
+          python3 - <<'PY'
+          import os
+          import secrets
+          from pathlib import Path
+          password = secrets.token_hex(32)
+          database = "sqlite+aiosqlite:////data/dicar.db"
+          if os.environ["TEST_DATABASE"] == "postgres":
+              database = f"postgresql+asyncpg://dicar:{password}@postgres/dicar"
+          path = Path(os.environ["RUNNER_TEMP"]) / "dicar.env"
+          path.write_text("\n".join([
+              "DICAR_HOSTNAME=localhost",
+              "DICAR_PUBLIC_URL=https://ci.dicar.test",
+              "DICAR_SECRET_KEY=" + secrets.token_hex(32),
+              "DICAR_DATABASE_URL=" + database,
+              "POSTGRES_PASSWORD=" + password,
+          ]) + "\n")
+          path.chmod(0o600)
+          with open(os.environ["GITHUB_ENV"], "a") as output:
+              output.write(f"DICAR_ENV_FILE={path}\n")
+          PY
+      - run: docker build -t dicar-server:local server
+      - name: Verify migrated container and real HTTP/WebSocket flow
+        run: |
+          set -euo pipefail
+          compose=(docker compose --env-file "$DICAR_ENV_FILE" -p dicar-ci -f deploy/docker-compose.yml -f deploy/compose.dev.yml)
+          if [ "$TEST_DATABASE" = postgres ]; then
+            compose+=(-f deploy/compose.postgres.yml --profile postgres)
+          fi
+          "${compose[@]}" up -d --wait --wait-timeout 120 api
+          curl --fail --silent --show-error http://127.0.0.1:8000/healthz
+          "${compose[@]}" exec -T api python - < server/tests/container_smoke.py
+          "${compose[@]}" exec -T api alembic check
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose --env-file "$DICAR_ENV_FILE" -p dicar-ci -f deploy/docker-compose.yml --profile postgres logs --no-color
+      - name: Remove disposable CI containers and volumes
+        if: always()
+        run: docker compose --env-file "$DICAR_ENV_FILE" -p dicar-ci -f deploy/docker-compose.yml --profile postgres down --volumes

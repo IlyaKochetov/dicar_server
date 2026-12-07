@@ -1,0 +1,9 @@
+services:
+  api:
+    ports: ['127.0.0.1:${DICAR_DEV_PORT:-8000}:8000']
+    networks: [edge, backend]
+    environment:
+      DICAR_DEVELOPMENT: 'true'
+      DICAR_PUBLIC_URL: http://localhost:${DICAR_DEV_PORT:-8000}
+  caddy:
+    profiles: [tls]

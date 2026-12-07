@@ -1,0 +1,13 @@
+{$DICAR_HOSTNAME} {
+    @private path /readyz /metrics /docs /redoc /openapi.json
+    respond @private 404
+    request_body {
+        max_size 32KB
+    }
+    reverse_proxy api:8000 {
+        transport http {
+            dial_timeout 5s
+            response_header_timeout 15s
+        }
+    }
+}

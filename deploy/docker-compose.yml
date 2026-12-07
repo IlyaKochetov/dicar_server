@@ -1,0 +1,72 @@
+x-api: &api
+  image: dicar-server:local
+  build: ../server
+  env_file: ${DICAR_ENV_FILE:-.env}
+  environment:
+    DICAR_DATABASE_URL: ${DICAR_DATABASE_URL:-sqlite+aiosqlite:////data/dicar.db}
+  volumes:
+    - data:/data
+  networks: [backend]
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+services:
+  migrate:
+    <<: *api
+    command: [alembic, upgrade, head]
+    healthcheck:
+      disable: true
+    restart: 'no'
+  api:
+    <<: *api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    env_file: ${DICAR_ENV_FILE:-.env}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge, backend]
+    depends_on:
+      api:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  postgres:
+    image: postgres:17.7-alpine
+    profiles: [postgres]
+    environment:
+      POSTGRES_USER: dicar
+      POSTGRES_DB: dicar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U dicar]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  data:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+networks:
+  edge:
+  backend:
+    internal: true

@@ -1,0 +1,608 @@
+import { api, clearSession, errorMessage, hasSession, signIn } from "./api.js";
+import { availability, closures, demoVehicle, fresh, number, parsePairing, temperatureStep } from "./model.js";
+
+const $ = (id) => document.getElementById(id);
+const text = (id, value) => { $(id).textContent = value; };
+const show = (id, visible) => { $(id).hidden = !visible; };
+const state = { demo: false, vehicle: null, vehicles: [], selected: null, tab: "overview",
+  connected: navigator.onLine, pending: false, target: null, dirty: false, epoch: 0 };
+let pollTimer;
+let refreshTask;
+let toastTimer;
+let installPrompt;
+let camera;
+let cameraGeneration = 0;
+let scanTimer;
+let pairDeadline = 0;
+const headings = {
+  overview: ["A LITTLE CLOSER TO YOUR CAR", "Ready when you are.", "Overview"],
+  climate: ["COMFORT, BEFORE THE JOURNEY", "Your kind of climate.", "Climate"],
+  vehicle: ["THE DETAILS THAT MATTER", "Get to know your car.", "Vehicle"],
+  settings: ["MADE TO FEEL LIKE YOURS", "A personal connection.", "Settings"],
+};
+
+function toast(message) {
+  text("toast", message);
+  show("toast", true);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => show("toast", false), 6000);
+}
+
+function switchTab(tab) {
+  state.tab = tab;
+  const [eyebrow, title, breadcrumb] = headings[tab];
+  text("page-eyebrow", eyebrow);
+  text("page-title", title);
+  text("breadcrumb-name", breadcrumb);
+  document.querySelectorAll("[data-tab]").forEach((button) => {
+    const active = button.dataset.tab === tab;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  document.querySelectorAll("[data-show]").forEach((element) => {
+    element.hidden = !element.dataset.show.split(" ").includes(tab);
+  });
+  const settings = tab === "settings";
+  show("vehicle-content", !settings && Boolean(state.vehicle));
+  show("empty-state", !settings && !state.vehicle);
+  show("refresh-button", !settings);
+}
+
+function reset() {
+  state.epoch += 1;
+  clearTimeout(pollTimer);
+  stopCamera();
+  pairDeadline = 0;
+  document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
+  Object.assign(state, { vehicle: null, vehicles: [], selected: null, pending: false,
+    target: null, dirty: false, demo: false, connected: navigator.onLine });
+  text("command-status", "");
+  text("account-email", "—");
+  text("vehicle-select", "");
+  $("observations").replaceChildren();
+}
+
+function showLogin() {
+  reset();
+  document.querySelector(".skip-link").href = "#auth-main";
+  show("auth-view", true);
+  show("app-view", false);
+  $("password").value = "";
+  history.replaceState(null, "", "/");
+}
+
+async function openDashboard(demo = false) {
+  reset();
+  document.querySelector(".skip-link").href = "#main";
+  state.demo = demo;
+  show("auth-view", false);
+  show("app-view", true);
+  show("demo-banner", demo);
+  show("demo-badge", demo);
+  show("network-banner", false);
+  text("server-origin", location.origin);
+  text("server-transport", location.protocol === "https:" ? "Same-origin HTTPS" : "Local development (HTTP)");
+  $("pair-open").disabled = demo;
+  $("settings-pair").disabled = demo;
+  switchTab("overview");
+  if (demo) {
+    state.vehicle = demoVehicle();
+    state.vehicles = [state.vehicle];
+    state.selected = "demo";
+    state.target = state.vehicle.state.driver_target_c;
+    renderVehicles();
+    renderVehicle();
+    text("account-email", "Demo (sample data)");
+    text("logout-button", "Exit demo");
+    $("account-button").textContent = "D";
+  } else {
+    text("logout-button", "Sign out");
+    loadAccount(state.epoch);
+    await refresh();
+  }
+  schedulePoll();
+}
+
+async function loadAccount(epoch) {
+  try {
+    const account = await api("/v1/me");
+    if (epoch !== state.epoch) return;
+    text("account-email", account.email);
+    $("account-button").textContent = account.email[0].toUpperCase();
+  } catch (error) {
+    if (epoch === state.epoch) toast(errorMessage(error));
+  }
+}
+
+function renderVehicles() {
+  const select = $("vehicle-select");
+  const options = state.vehicles.map((vehicle) => {
+    const option = new Option(vehicle.display_name, vehicle.id);
+    option.selected = vehicle.id === state.selected;
+    return option;
+  });
+  select.replaceChildren(...options);
+  select.disabled = state.pending || options.length < 2;
+}
+
+function renderConnection() {
+  const vehicle = state.vehicle;
+  const { live, online } = connectionState(vehicle);
+  const pill = $("connection-pill");
+  pill.classList.toggle("stale", Boolean(online && !live));
+  pill.classList.toggle("offline", !online);
+  text("connection-label", connectionLabel(online, live));
+  text("freshness-label", freshnessLabel(vehicle?.observed_at, live));
+  const sources = { byd_auto: "BYD Auto", di_plus: "Di+", mock: "Sample source" };
+  text("source-label", sources[vehicle?.state?.source] || "Source unknown");
+  show("network-banner", !state.connected && !state.demo);
+}
+
+function connectionState(vehicle) {
+  if (state.demo) return { live: true, online: true };
+  return { live: state.connected && fresh(vehicle), online: state.connected && vehicle?.online };
+}
+
+function connectionLabel(online, live) {
+  if (state.demo) return "Sample vehicle";
+  if (!state.connected) return "Disconnected";
+  if (!online) return "Head unit offline";
+  return live ? "Connected" : "Stale data";
+}
+
+function freshnessLabel(observedAt, live) {
+  if (state.demo) return "Illustrative sample data";
+  const stamp = Date.parse(observedAt);
+  if (Number.isFinite(stamp)) {
+    const seconds = Math.max(0, Math.round((Date.now() - stamp) / 1000));
+    const age = seconds < 60 ? `${seconds}s ago` : `${Math.floor(seconds / 60)}m ago`;
+    return live ? `Updated ${age}` : `Last observation ${age}`;
+  }
+  return "Waiting for telemetry";
+}
+
+function renderBattery(data) {
+  text("soc-value", number(data.soc_percent));
+  text("range-value", number(data.electric_range_km));
+  text("outside-value", number(data.outside_temp_c, 1));
+  text("gear-badge", data.gear || "—");
+  text("drive-mode", data.drive_mode ? `${data.drive_mode[0].toUpperCase()}${data.drive_mode.slice(1)} mode` : "Mode unknown");
+  const soc = data.soc_percent ?? 0;
+  $("battery-fill").style.width = `${soc}%`;
+  $("charge-ring").style.strokeDashoffset = String(534.071 * (1 - soc / 100));
+  $("charge-soc").replaceChildren(document.createTextNode(number(data.soc_percent)),
+    Object.assign(document.createElement("small"), { textContent: "%" }));
+  const labels = { charging: ["Charging", "A little more energy for the road."],
+    complete: ["Charge complete", "Ready for what’s next."],
+    not_charging: ["Not charging", "No charging in progress."] };
+  const [label, description] = labels[data.charging_status] || ["Unavailable", "Waiting for charging data"];
+  text("charge-state", label);
+  text("charge-description", description);
+  $("charging-dot").style.opacity = data.charging_status === "charging" ? "1" : ".35";
+  text("charge-power", data.battery_power_kw == null ? "—" : `${number(data.battery_power_kw, 1)} kW`);
+  text("connector-value", data.charge_connector_connected == null ? "Unknown" :
+    data.charge_connector_connected ? "Connected" : "Unplugged");
+}
+
+function renderClimate(data) {
+  if (!state.dirty) state.target = data.driver_target_c ?? null;
+  const target = $("target-temperature");
+  const unit = document.createElement("span");
+  unit.textContent = "°C";
+  target.replaceChildren(document.createTextNode(number(state.target, 1)), unit);
+  text("cabin-value", `${number(data.inside_temp_c, 1)} °C`);
+  text("climate-value", data.climate_on == null ? "Unknown" : data.climate_on ? "On" : "Off");
+  const power = $("climate-power");
+  power.setAttribute("aria-pressed", String(data.climate_on === true));
+  power.setAttribute("aria-label", data.climate_on ? "Turn climate off" : "Turn climate on");
+  $("auto-button").setAttribute("aria-pressed", String(data.climate_auto === true));
+  text("auto-button", data.climate_auto ? "Auto climate on" : "Auto climate");
+  updateControls();
+}
+
+function controlReason() {
+  if (state.demo) return state.pending ? "Previewing the control…" : "Demo controls only. No commands are sent to a vehicle.";
+  return availability(state.vehicle, state.connected, state.pending);
+}
+
+function canControl(action) {
+  if (state.pending) return false;
+  if (!state.demo && controlReason()) return false;
+  return state.vehicle?.capabilities?.actions.includes(action) === true;
+}
+
+function updateControls() {
+  $("climate-power").disabled = !canControl("climate.power");
+  $("auto-button").disabled = !canControl("climate.auto");
+  const caps = state.vehicle?.capabilities;
+  updateTemperatureControls(caps);
+  text("control-reason", controlReason() ||
+    (caps?.actions.length ? "Available while parked. Your head unit checks every command." : "No remote climate capabilities reported."));
+}
+
+function updateTemperatureControls(caps) {
+  const temperature = canControl("climate.temperature");
+  $("temp-minus").disabled = !temperature || state.target === caps?.temperature_min_c;
+  $("temp-plus").disabled = !temperature || state.target === caps?.temperature_max_c;
+  $("temperature-apply").disabled = !temperature || !state.dirty || state.target == null;
+}
+
+function renderStatus(data) {
+  const doors = closures(data.doors, ["fl", "fr", "rl", "rr", "hood", "trunk"], false);
+  const windows = closures(data.windows_percent, ["fl", "fr", "rl", "rr"], 0);
+  for (const [id, label] of [["doors-value", doors], ["windows-value", windows]]) {
+    text(id, label);
+    $(id).className = label === "All closed" ? "status-good" : label.includes("open") ? "status-warning" : "";
+  }
+  const tires = Object.values(data.tire_pressure_kpa || {}).filter((value) => value != null);
+  text("tires-value", tires.length === 4 ? `${number(Math.min(...tires))}–${number(Math.max(...tires))} kPa` : "Unavailable");
+  text("odometer-value", data.odometer_km == null ? "—" : `${number(data.odometer_km)} km`);
+}
+
+function renderObservations(data) {
+  const fields = [
+    ["battery_voltage_v", "Battery voltage", "V"], ["battery_current_a", "Battery current", "A"],
+    ["battery_temp_avg_c", "Battery temperature", "°C"], ["voltage_12v", "12 V battery", "V"],
+    ["inside_temp_c", "Cabin temperature", "°C"], ["outside_temp_c", "Outside temperature", "°C"],
+    ["driver_target_c", "Driver target", "°C"], ["passenger_target_c", "Passenger target", "°C"],
+    ["speed_kmh", "Vehicle speed", "km/h"], ["fuel_percent", "Fuel level", "%"],
+    ["fuel_range_km", "Fuel range", "km"], ["sunroof_percent", "Sunroof opening", "%"],
+  ];
+  const items = fields.map(([key, label, unit]) => {
+    const row = document.createElement("div");
+    row.className = "observation";
+    const title = document.createElement("span");
+    title.textContent = label;
+    const value = document.createElement("div");
+    value.textContent = data[key] == null ? "—" : `${number(data[key], 1)} ${unit}`;
+    const quality = document.createElement("small");
+    quality.textContent = state.demo ? "Sample data" : data.quality?.[key] || "Quality unknown";
+    value.append(quality);
+    row.append(title, value);
+    return row;
+  });
+  $("observations").replaceChildren(...items);
+}
+
+function renderVehicle() {
+  switchTab(state.tab);
+  if (!state.vehicle) return;
+  const data = state.vehicle.state || {};
+  renderConnection();
+  renderBattery(data);
+  renderClimate(data);
+  renderStatus(data);
+  renderObservations(data);
+}
+
+async function refresh() {
+  if (!canPoll()) return;
+  if (refreshTask?.epoch === state.epoch) return;
+  const task = { epoch: state.epoch };
+  refreshTask = task;
+  $("refresh-button").disabled = true;
+  try {
+    const vehicles = await api("/v1/vehicles");
+    if (task.epoch !== state.epoch) return;
+    state.vehicles = vehicles;
+    selectAvailableVehicle(vehicles);
+    await refreshSelectedVehicle(task.epoch);
+  } catch (error) {
+    if (task.epoch !== state.epoch) return;
+    handleRefreshError(error);
+  } finally {
+    if (refreshTask === task) {
+      refreshTask = null;
+      $("refresh-button").disabled = false;
+    }
+  }
+}
+
+async function refreshSelectedVehicle(epoch) {
+  const selected = state.selected;
+  const vehicle = selected ? await api(`/v1/vehicles/${selected}`) : null;
+  if (epoch !== state.epoch || selected !== state.selected) return;
+  state.vehicle = vehicle;
+  state.connected = true;
+  renderVehicles();
+  renderVehicle();
+  show("network-banner", false);
+  checkPairing(state.vehicles);
+}
+
+function selectAvailableVehicle(vehicles) {
+  if (vehicles.some((vehicle) => vehicle.id === state.selected)) return;
+  state.selected = vehicles[0]?.id || null;
+  state.target = null;
+  state.dirty = false;
+}
+
+function handleRefreshError(error) {
+  state.connected = false;
+  renderConnection();
+  updateControls();
+  if (error.status === 404) state.selected = null;
+  if (!state.vehicle) {
+    show("empty-state", false);
+    text("network-banner", errorMessage(error));
+  }
+}
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (!canPoll()) return;
+  pollTimer = setTimeout(async () => { await refresh(); schedulePoll(); }, 5000);
+}
+
+function canPoll() {
+  return !state.demo && hasSession() && !document.hidden;
+}
+
+function adjustTemperature(direction) {
+  if (!canControl("climate.temperature")) return;
+  state.target = temperatureStep(state.target, direction, state.vehicle.capabilities);
+  state.dirty = true;
+  renderClimate(state.vehicle.state || {});
+}
+
+const resultLabels = {
+  accepted: "Accepted by server. Waiting for the head unit…",
+  delivered: "Delivered. Waiting for the head unit’s result…",
+  confirmed: "Confirmed by your head unit.",
+  sent_unconfirmed: "Sent, but execution was not confirmed by the head unit.",
+  rejected: "Your head unit rejected the command.",
+  unsupported: "Your head unit does not support this command.",
+  failed: "The command failed. No automatic retry was made.",
+  expired: "The command expired. No automatic retry was made.",
+};
+
+async function awaitCommand(result, vehicleId, epoch) {
+  const deadline = Date.parse(result.expires_at) + 2000;
+  while (["accepted", "delivered"].includes(result.status)) {
+    text("command-status", resultLabels[result.status]);
+    if (Date.now() > deadline) {
+      text("command-status", "Result unavailable. Check your car before sending another command.");
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    if (epoch !== state.epoch) return;
+    result = await api(`/v1/vehicles/${vehicleId}/commands/${result.command_id}`);
+    if (epoch !== state.epoch) return;
+  }
+  text("command-status", resultLabels[result.status] || "Result unavailable.");
+  if (result.status === "confirmed") state.dirty = false;
+}
+
+async function sendCommand(action, parameters) {
+  if (!canControl(action)) return;
+  if (state.demo) {
+    previewCommand(action, parameters);
+    return;
+  }
+  const epoch = state.epoch;
+  const vehicleId = state.selected;
+  state.pending = true;
+  $("vehicle-select").disabled = true;
+  updateControls();
+  text("command-status", "Sending to your head unit…");
+  try {
+    const result = await api(`/v1/vehicles/${vehicleId}/commands`, {
+      method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ action, parameters }),
+    });
+    if (epoch === state.epoch) await awaitCommand(result, vehicleId, epoch);
+  } catch (error) {
+    if (epoch === state.epoch) text("command-status", `${errorMessage(error)} No command will be queued or automatically retried.`);
+  } finally {
+    if (epoch === state.epoch) {
+      state.pending = false;
+      renderVehicles();
+      updateControls();
+      await refresh();
+    }
+  }
+}
+
+function previewCommand(action, parameters) {
+  const data = state.vehicle.state;
+  if (action === "climate.power") data.climate_on = parameters.enabled;
+  if (action === "climate.auto") data.climate_auto = parameters.enabled;
+  if (action === "climate.temperature") data.driver_target_c = parameters.celsius;
+  state.dirty = false;
+  renderClimate(data);
+  text("command-status", "Demo updated. No command was sent to a vehicle.");
+}
+
+function openPairing() {
+  if (state.demo) return;
+  $("pair-form").reset();
+  $("pair-submit").disabled = false;
+  text("pair-status", "");
+  pairDeadline = 0;
+  $("pair-dialog").showModal();
+}
+
+function checkPairing(vehicles) {
+  if (!pairDeadline) return;
+  if (vehicles.some((vehicle) => !pairKnownIds.has(vehicle.id))) {
+    pairDeadline = 0;
+    $("pair-dialog").close();
+    toast("Head unit connected. Welcome to your garage.");
+  } else if (Date.now() >= pairDeadline) {
+    pairDeadline = 0;
+    text("pair-status", "No new vehicle appeared yet. Check the head unit; start a new pairing if its code expired.");
+    $("pair-submit").disabled = false;
+  }
+}
+
+let pairKnownIds = new Set();
+async function claimPairing(event) {
+  event.preventDefault();
+  const epoch = state.epoch;
+  $("pair-submit").disabled = true;
+  text("pair-status", "");
+  try {
+    const { id, secret } = parsePairing($("pair-link").value, location.origin);
+    pairKnownIds = new Set(state.vehicles.map((vehicle) => vehicle.id));
+    await api(`/v1/pairings/${id}/claim`, { method: "POST", body: JSON.stringify({ qr_secret: secret }) });
+    if (epoch !== state.epoch) return;
+    $("pair-link").value = "";
+    stopCamera();
+    text("pair-status", "One more step: confirm pairing on your head unit. Keep this screen open.");
+    pairDeadline = Date.now() + 120000;
+    schedulePoll();
+  } catch (error) {
+    if (epoch === state.epoch) {
+      text("pair-status", errorMessage(error));
+      $("pair-submit").disabled = false;
+    }
+  }
+}
+
+function stopCamera() {
+  cameraGeneration += 1;
+  clearTimeout(scanTimer);
+  camera?.getTracks().forEach((track) => track.stop());
+  camera = null;
+  $("scanner").srcObject = null;
+  show("scanner", false);
+}
+
+async function scanFrame(detector) {
+  if (!camera || !$("pair-dialog").open) return;
+  try {
+    const codes = await detector.detect($("scanner"));
+    if (codes.length) {
+      $("pair-link").value = codes[0].rawValue;
+      stopCamera();
+      toast("QR code read. Tap Connect head unit to continue.");
+      return;
+    }
+    scanTimer = setTimeout(() => scanFrame(detector), 350);
+  } catch {
+    stopCamera();
+    text("pair-status", "QR scanning is unavailable. Paste the pairing link instead.");
+  }
+}
+
+async function startCamera() {
+  stopCamera();
+  const generation = cameraGeneration;
+  $("scan-button").disabled = true;
+  try {
+    const detector = new BarcodeDetector({ formats: ["qr_code"] });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    if (generation !== cameraGeneration || document.hidden || !$("pair-dialog").open) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    camera = stream;
+    $("scanner").srcObject = stream;
+    show("scanner", true);
+    await $("scanner").play();
+    scanFrame(detector);
+  } catch {
+    stopCamera();
+    text("pair-status", "Camera unavailable. Allow camera access or paste the pairing link.");
+  } finally {
+    $("scan-button").disabled = false;
+  }
+}
+
+async function install() {
+  if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
+    toast("DiCar is already running as an installed app.");
+    return;
+  }
+  if (installPrompt) {
+    await installPrompt.prompt();
+    installPrompt = null;
+  } else $("install-dialog").showModal();
+}
+
+async function logout() {
+  if (state.demo) { showLogin(); return; }
+  $("logout-button").disabled = true;
+  try {
+    await api("/v1/auth/logout", { method: "POST" });
+    clearSession();
+    showLogin();
+  } catch (error) {
+    toast(`${errorMessage(error)} Sign-out could not be confirmed. Reconnect and try again.`);
+  } finally { $("logout-button").disabled = false; }
+}
+
+$("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("login-submit").disabled = true;
+  text("login-error", "");
+  try {
+    await signIn($("email").value.trim(), $("password").value);
+    $("password").value = "";
+    await openDashboard();
+  } catch (error) { text("login-error", errorMessage(error)); }
+  finally { $("login-submit").disabled = false; }
+});
+
+$("demo-enter").addEventListener("click", () => openDashboard(true));
+$("demo-exit").addEventListener("click", showLogin);
+$("logout-button").addEventListener("click", logout);
+$("account-button").addEventListener("click", () => switchTab("settings"));
+$("refresh-button").addEventListener("click", async () => {
+  if (state.demo) { toast("Demo preview. Sign in to receive live readings."); return; }
+  await refresh();
+  schedulePoll();
+});
+$("vehicle-select").addEventListener("change", async (event) => {
+  state.selected = event.target.value;
+  state.vehicle = null;
+  state.target = null;
+  state.dirty = false;
+  state.epoch += 1;
+  text("command-status", "");
+  updateControls();
+  await refresh();
+  schedulePoll();
+});
+document.querySelectorAll("[data-tab]").forEach((button) => {
+  button.addEventListener("click", () => { switchTab(button.dataset.tab); window.scrollTo({ top: 0 }); });
+});
+$("climate-power").addEventListener("click", () => sendCommand("climate.power", { enabled: state.vehicle.state?.climate_on !== true }));
+$("auto-button").addEventListener("click", () => sendCommand("climate.auto", { enabled: state.vehicle.state?.climate_auto !== true }));
+$("temp-minus").addEventListener("click", () => adjustTemperature(-1));
+$("temp-plus").addEventListener("click", () => adjustTemperature(1));
+$("temperature-apply").addEventListener("click", () => sendCommand("climate.temperature", { zone: "driver", celsius: state.target }));
+for (const id of ["pair-open", "empty-pair", "settings-pair"]) $(id).addEventListener("click", openPairing);
+$("pair-form").addEventListener("submit", claimPairing);
+$("scan-button").addEventListener("click", startCamera);
+$("pair-dialog").addEventListener("close", () => { stopCamera(); pairDeadline = 0; $("pair-link").value = ""; });
+document.querySelectorAll(".dialog-close").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
+document.querySelectorAll(".install-trigger").forEach((button) => button.addEventListener("click", install));
+window.addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); installPrompt = event; });
+window.addEventListener("appinstalled", () => { installPrompt = null; toast("DiCar is now on your home screen."); });
+window.addEventListener("dicar-session-expired", () => { showLogin(); text("login-error", "Your session has ended. Please sign in again."); });
+window.addEventListener("offline", () => {
+  state.connected = false;
+  clearTimeout(pollTimer);
+  if (!$("app-view").hidden) { renderConnection(); updateControls(); }
+});
+window.addEventListener("online", async () => { await refresh(); schedulePoll(); });
+document.addEventListener("visibilitychange", async () => {
+  clearTimeout(pollTimer);
+  if (document.hidden) stopCamera();
+  else { renderConnection(); updateControls(); await refresh(); schedulePoll(); }
+});
+setInterval(() => {
+  if (!$("app-view").hidden && !document.hidden) { renderConnection(); updateControls(); }
+}, 1000);
+
+if ("BarcodeDetector" in window && navigator.mediaDevices?.getUserMedia) {
+  BarcodeDetector.getSupportedFormats().then((formats) => show("scan-button", formats.includes("qr_code"))).catch(() => {});
+}
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
+    .catch(() => toast("Offline setup is unavailable. DiCar still works while connected."));
+}
+if (new URLSearchParams(location.search).get("demo") === "1") openDashboard(true);
+else if (hasSession()) openDashboard();

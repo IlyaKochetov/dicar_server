@@ -1,0 +1,8 @@
+services:
+  migrate:
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a PostgreSQL password in deploy/.env}
