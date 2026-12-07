@@ -74,6 +74,7 @@ test("pairing validates the exact server origin, UUID and one-time secret", () =
 
 test("missing closure observations never imply a closed vehicle", () => {
   assert.equal(closures(null, ["fl", "fr"], false), "Unavailable");
+  assert.equal(closures({ fl: null, fr: null }, ["fl", "fr"], false), "Unavailable");
   assert.equal(closures({ fl: false, fr: null }, ["fl", "fr"], false), "Partial data");
   assert.equal(closures({ fl: false, fr: false }, ["fl", "fr"], false), "All closed");
   assert.equal(closures({ fl: true, fr: null }, ["fl", "fr"], false), "1 open");

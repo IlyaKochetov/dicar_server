@@ -29,24 +29,27 @@ Android integration or vehicle-local safety checks.
 
 ## Dashboard and climate
 
-- **Twin** shows speed, gear, the vehicle diagram, drive power or RPM, energy,
-  and vehicle status. Trends use up to 60 distinct observations from the current
-  browser session for the selected vehicle.
+- **Overview** shows electric range, battery state, drive power or RPM, and
+  reported vehicle status. Trends use up to 60 distinct observations from the
+  current browser session for the selected vehicle.
 - **Cards** groups driving and powertrain, battery and energy, climate, body and
   safety, and other vehicle data. Rows show field quality where it is reported.
-  Missing observations are shown as dashes and incomplete closure data is labeled.
-  The current Android connector omits speed, gear, and body readings from its
-  remote snapshots.
-- **Hardware** lists head-unit readings by category and marks them unavailable
-  because the remote protocol does not carry device hardware telemetry.
+  Optional rows appear when the head unit reports them. The current Android
+  connector omits speed, gear, and body readings from its remote snapshots.
 - **Server** shows the current server and pairing, and lets the owner manage
   extended sharing or revoke the paired vehicle. Rotating device credentials and
   approving pairing remain head-unit actions.
 
+Select a car, then use **Server → Vehicle profile → Edit profile** to rename it
+or set its color, make and model, and model year. The BYD picker lists Chinese
+names and international aliases. Leave an optional field blank to clear it.
+
+**Appearance** is available in Settings and on the sign-in screen. It follows
+the system by default. Choose Light or Dark to save an override in this browser.
+
 Authenticated REST polling runs every five seconds by default after each completed
-refresh while the page is visible. Settings can change the interval, select the
-powertrain layout, or configure the in-page overlay. Returning to the page
-refreshes immediately. Browser
+refresh while the page is visible. Settings can change the interval. Returning to
+the page refreshes immediately. Browser
 WebSockets cannot supply this API's required Authorization handshake header, so the
 web client preserves the existing protocol and uses REST. Freshness is checked
 locally every second, including both observation and receipt timestamps.
@@ -56,8 +59,8 @@ when advertised by the head unit. Controls require an online car, telemetry no
 older than 30 seconds, measured speed and Park readings from BYD Auto or Di+, and
 remote climate enabled. The server and head unit retain their own safety checks.
 Temperature adjustment uses the advertised range and step. Cards displays the
-passenger target alongside the supported driver temperature control. A head unit
-advertising read-only sharing leaves the remote controls disabled.
+passenger target alongside the driver target. A head unit advertising read-only
+sharing shows the climate readings and access status without remote controls.
 
 The UI never updates live climate readings optimistically. Each submission has a
 UUID idempotency key and polls the command result. Confirmed, unconfirmed,
@@ -96,8 +99,9 @@ asset references in `web/index.html`, and the cache name and paths in `web/sw.js
 
 Use the existing [local development](self-hosting.md#local-development) setup, then
 open `http://localhost:8000/` (or its configured port). For a real phone, use the
-reachable HTTPS deployment. Rebuild and recreate the API image to deploy these
-packaged assets; no database migration is introduced by this UI change.
+reachable HTTPS deployment. Rebuild the API image and run `alembic upgrade head`
+once before starting the new API. For Compose, follow the
+[upgrade sequence](self-hosting.md#postgresql-and-deployment-upgrades).
 
 From `server/`, with the project virtual environment active:
 

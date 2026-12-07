@@ -10,9 +10,13 @@ from pydantic import (
     ConfigDict,
     Field,
     SerializerFunctionWrapHandler,
+    StringConstraints,
+    field_validator,
     model_serializer,
     model_validator,
 )
+
+from dicar_server.models.vehicle_catalog import MODELS_BY_ID, VehicleModel
 
 
 class Model(BaseModel):
@@ -366,9 +370,39 @@ class Snapshot(Model):
     state: State | None
 
 
-class VehicleSummary(Snapshot):
-    id: UUID
+class VehicleProfile(Model):
     display_name: str
+    color: str | None = None
+    model_id: str | None = None
+    model_year: int | None = None
+    model: VehicleModel | None = None
+
+
+class VehicleProfileUpdate(Model):
+    display_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+    ] | None = None
+    color: Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$", to_lower=True)] | None = None
+    model_id: Annotated[str, StringConstraints(max_length=64)] | None = None
+    model_year: Annotated[int, Field(strict=True, ge=1900, le=2100)] | None = None
+
+    @field_validator("display_name")
+    @classmethod
+    def require_name(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("Vehicle name cannot be cleared")
+        return value
+
+    @field_validator("model_id")
+    @classmethod
+    def known_model(cls, value: str | None) -> str | None:
+        if value is not None and value not in MODELS_BY_ID:
+            raise ValueError("Unknown vehicle model")
+        return value
+
+
+class VehicleSummary(Snapshot, VehicleProfile):
+    id: UUID
 
 
 class VehicleDetail(VehicleSummary):

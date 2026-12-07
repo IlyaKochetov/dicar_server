@@ -32,7 +32,7 @@ function element(tag, value, className) {
   return node;
 }
 
-export function rows(id, values) {
+function rows(id, values) {
   const items = values.map(([label, value, quality, alert]) => {
     const labelNode = element("dt", label);
     const valueNode = element("dd", value, alert ? "alert-text" : null);
@@ -50,6 +50,12 @@ function measurements(data, definitions) {
       ? unitOrFormat(data[key]) : telemetryValue(data[key], unitOrFormat, digits, signed);
     return [label, value, value === "—" ? null : data.quality?.[key]];
   });
+}
+
+function observedRows(id, values) {
+  const observed = values.filter(([, value]) => value !== "—" && value !== "Unavailable");
+  rows(id, observed);
+  return observed.length > 0;
 }
 
 function reading(prefix, value, unit, digits = 0, signed = false) {
@@ -79,7 +85,7 @@ function bar(label, value, className) {
 
 function energyBars(id, data, hybrid) {
   const bars = [bar("Battery", data.soc_percent, "battery-bar")];
-  if (hybrid) bars.push(bar("Fuel", data.fuel_percent, "fuel-bar"));
+  if (hybrid && data.fuel_percent != null) bars.push(bar("Fuel", data.fuel_percent, "fuel-bar"));
   $(id).replaceChildren(...bars);
 }
 
@@ -89,7 +95,7 @@ export function powertrainStatus(data) {
   if (data.engine_rpm != null) return data.engine_rpm > 300 ? "Engine running" : "Engine stopped";
   const motor = motorRpm(data);
   if (motor != null) return Math.abs(motor) > 50 ? "Motor driving" : "Motor idle";
-  return "Powertrain unknown";
+  return "";
 }
 
 function setDrivingScale(hybrid, engine, rpm, power) {
@@ -108,13 +114,16 @@ function renderDriving(data, hybrid) {
   const engine = data.engine_rpm != null;
   const rpm = data.engine_rpm ?? motorRpm(data);
   const power = data.power_kw;
-  const value = hybrid ? rpm : power;
-  text("driving-title", hybrid ? (engine ? "Engine RPM" : "Motor RPM") : "Drive power");
-  text("drive-reading", telemetryValue(value, null, hybrid ? 0 : 1, !hybrid));
-  text("drive-unit", value == null ? "" : hybrid ? "rpm" : "kW");
-  setDrivingScale(hybrid, engine, rpm, power);
-  rows("driving-details", measurements(data, [
-    ["speed_kmh", "Speed", "km/h", 0], ["inside_temp_c", "Cabin", "°C"], ["outside_temp_c", "Outside", "°C"],
+  const showRpm = rpm != null && (hybrid || power == null);
+  const value = showRpm ? rpm : power;
+  text("driving-title", showRpm ? (engine ? "Engine RPM" : "Motor RPM") : "Drive power");
+  text("drive-reading", telemetryValue(value, null, showRpm ? 0 : 1, !showRpm));
+  text("drive-unit", value == null ? "" : showRpm ? "rpm" : "kW");
+  $("drive-scale").hidden = value == null;
+  setDrivingScale(showRpm, engine, rpm, power);
+  observedRows("driving-details", measurements(data, [
+    ["speed_kmh", "Speed", "km/h", 0], ["motor_power_kw", "Motor power", "kW", 1, true],
+    ["engine_power_kw", "Engine power", "kW", 1, true],
   ]));
 }
 
@@ -132,37 +141,11 @@ function renderEnergy(data, hybrid) {
     lines.unshift(["Combined range", telemetryValue(combined, "km", 0)],
       ["Drive power", telemetryValue(data.power_kw, "kW", 1, true)]);
   }
-  rows("energy-details", lines);
+  observedRows("energy-details", lines);
 }
 
 function doorSummary(data) {
   return closures(data.doors, doorPositions.map(([key]) => key), false);
-}
-
-function renderDiagramRadar(radar) {
-  const proximity = radarPositions.filter(([key]) => {
-    const level = radar?.[key];
-    return radar?.reverse_switch_on !== false && level != null && level <= 2;
-  });
-  for (const zone of document.querySelectorAll("[data-radar-zone]")) {
-    zone.classList.toggle("on", proximity.some(([key]) => key.split("_")[0] === zone.dataset.radarZone));
-  }
-}
-
-function renderVehicleDiagram(data) {
-  reading("speed", data.speed_kmh, "km/h");
-  gearBadge("gear-badge", data.gear);
-  text("twin-mode", [workModes[data.work_mode], driveModes[data.drive_mode]].filter(Boolean).join(" / ") || "Driving mode unavailable");
-  for (const [key] of doorPositions) {
-    const part = document.querySelector('[data-door="' + key + '"]');
-    part.classList.toggle("open", data.doors?.[key] === true);
-    part.classList.toggle("closed", data.doors?.[key] === false);
-  }
-  $("indicator-left").classList.toggle("on", data.turn_left === true);
-  $("indicator-right").classList.toggle("on", data.turn_right === true);
-  renderDiagramRadar(data.radar);
-  const [radar] = radarStatus(data.radar);
-  $("car-diagram").setAttribute("aria-label", "Top-down vehicle diagram. Doors: " + doorSummary(data) + ". Parking radar: " + radar + ".");
 }
 
 function tyreStatus(pressures) {
@@ -177,8 +160,11 @@ function renderSummaries(data) {
   const doors = doorSummary(data);
   const [tyres, tyreAlert] = tyreStatus(data.tire_pressure_kpa);
   const [radar, radarAlert] = radarStatus(data.radar);
-  rows("summaries", [["Climate", climate], ["Tyres", tyres, null, tyreAlert],
-    ["Doors", doors, null, doors.endsWith(" open")], ["Parking radar", radar, null, radarAlert]]);
+  const observed = observedRows("summaries", [["Climate", climate], ...measurements(data, [
+    ["inside_temp_c", "Cabin", "°C"], ["outside_temp_c", "Outside", "°C"], ["odometer_km", "Odometer", "km", 0],
+  ]), ["Tyres", tyres, null, tyreAlert], ["Doors", doors, null, doors.endsWith(" open")],
+  ["Parking radar", radar, null, radarAlert]]);
+  $("summaries-empty").hidden = observed;
 }
 
 const svgNS = "http://www.w3.org/2000/svg";
@@ -239,16 +225,15 @@ function trend(history, key, label, unit, className) {
 function renderTrends(history, hybrid) {
   const rpm = hybrid && history.some((sample) => sample.engine_rpm != null)
     ? ["engine_rpm", "Engine RPM"] : ["motor_rpm", "Motor RPM"];
-  $("trends").replaceChildren(
-    trend(history, "power_kw", "Drive power", "kW", "power-trend"),
-    trend(history, rpm[0], rpm[1], "rpm", "rpm-trend"),
-    trend(history, "electric_range_km", "Electric range", "km", "range-trend"),
-  );
+  const series = [["power_kw", "Drive power", "kW", "power-trend"], [...rpm, "rpm", "rpm-trend"],
+    ["electric_range_km", "Electric range", "km", "range-trend"]];
+  const charts = series.filter(([key]) => history.some((sample) => sample[key] != null));
+  $("trends").replaceChildren(...charts.map((chart) => trend(history, ...chart)));
+  $("trends-empty").hidden = charts.length > 0;
 }
 
-export function renderTwin(data, history, hybrid) {
+export function renderOverview(data, history, hybrid) {
   renderDriving(data, hybrid);
-  renderVehicleDiagram(data);
   renderEnergy(data, hybrid);
   renderTrends(history, hybrid);
   renderSummaries(data);
@@ -267,11 +252,10 @@ function heroes(id, items) {
 }
 
 function renderPowertrain(data, evOnly) {
-  heroes("powertrain-heroes", [["Speed", data.speed_kmh, "km/h", 0],
-    ["Total power", data.power_kw, "kW", 1, true], ["Gear", null, null]]);
-  const gear = $("powertrain-heroes").lastElementChild.querySelector(".reading");
-  gear.replaceChildren(element("span", data.gear ?? "—", "gear-badge"));
-  $("pedal-bars").replaceChildren(bar("Accelerator", data.accelerator_percent), bar("Brake", data.brake_percent));
+  const headline = [["Total power", data.power_kw, "kW", 1, true], ["Speed", data.speed_kmh, "km/h", 0]];
+  heroes("powertrain-heroes", headline.filter(([, value]) => value != null));
+  const pedals = [["Accelerator", data.accelerator_percent], ["Brake", data.brake_percent]];
+  $("pedal-bars").replaceChildren(...pedals.filter(([, value]) => value != null).map(([label, value]) => bar(label, value)));
   const engine = [["engine_rpm", "Engine RPM", "rpm", 0], ["engine_power_kw", "Engine power", "kW", 1, true]];
   const metrics = measurements(data, [
     ["work_mode", "Work mode", (value) => workModes[value] ?? "—"],
@@ -281,17 +265,18 @@ function renderPowertrain(data, evOnly) {
   ]);
   const power = data.power_kw;
   const flow = power == null ? "—" : power < 0 ? "Regeneration" : power > 0 ? "Drive" : "No drive power";
-  rows("powertrain-metrics", [...metrics.slice(0, 2), ["Energy flow", flow], ...metrics.slice(2)]);
+  const observed = observedRows("powertrain-metrics", [["Gear", data.gear ?? "—"], ["Energy flow", flow], ...metrics]);
+  $("powertrain-empty").hidden = observed || data.speed_kmh != null;
 }
 
 function renderBattery(data, evOnly) {
   const ranges = [["Electric range", data.electric_range_km, "km", 0]];
-  if (!evOnly) ranges.push(["Fuel range", data.fuel_range_km, "km", 0]);
+  if (!evOnly && data.fuel_range_km != null) ranges.push(["Fuel range", data.fuel_range_km, "km", 0]);
   heroes("battery-heroes", ranges);
   energyBars("battery-bars", data, !evOnly);
   const fuel = [["instant_fuel_l_per_100km", "Fuel consumption", "L/100 km"],
     ["trip_fuel_l_per_100km", "Trip fuel consumption", "L/100 km"]];
-  rows("battery-metrics", measurements(data, [
+  observedRows("battery-metrics", measurements(data, [
     ["charging_status", "Charging", (value) => charges[value] ?? "—"],
     ["charge_connector_connected", "Charge connector", (value) => binary(value, "Connected", "Unplugged")],
     ["battery_power_kw", "Battery power", "kW", 1, true], ["battery_current_a", "Battery current", "A", 1, true],
@@ -304,8 +289,9 @@ function renderBattery(data, evOnly) {
 }
 
 function renderClimateReadings(data) {
-  rows("climate-metrics", measurements(data, [
+  observedRows("climate-metrics", measurements(data, [
     ["inside_temp_c", "Cabin", "°C"], ["outside_temp_c", "Outside", "°C"], ["passenger_target_c", "Passenger target", "°C"],
+    ["driver_target_c", "Driver target", "°C"],
     ["climate_on", "Climate", (value) => binary(value, "On", "Off")],
     ["climate_auto", "Automatic climate", (value) => binary(value, "On", "Off")],
     ["fan_level", "Fan level", null, 0],
@@ -317,17 +303,20 @@ function renderClimateReadings(data) {
 }
 
 function renderTyres(data) {
-  const wheels = wheelPositions.map(([key, label]) => {
+  const reported = wheelPositions.filter(([key]) => data.tire_pressure_kpa?.[key] != null || data.tire_temp_c?.[key] != null);
+  const wheels = reported.map(([key, label]) => {
     const block = element("div");
     block.append(element("span", label, "label"), element("strong", telemetryValue(data.tire_pressure_kpa?.[key], "kPa", 0)),
       element("span", telemetryValue(data.tire_temp_c?.[key], "°C"), "label"));
     return block;
   });
   $("tyre-grid").replaceChildren(...wheels);
+  $("tyre-grid").hidden = wheels.length === 0;
+  return wheels.length > 0;
 }
 
 function renderBody(data) {
-  renderTyres(data);
+  const hasTyres = renderTyres(data);
   const doors = doorPositions.map(([key, label]) => [
     ["hood", "trunk"].includes(key) ? label : label + " door",
     binary(data.doors?.[key], "Open", "Closed"), null, data.doors?.[key] === true,
@@ -335,7 +324,7 @@ function renderBody(data) {
   const windows = wheelPositions.map(([key, label]) => [
     label + " window", telemetryValue(data.windows_percent?.[key], "%"),
   ]);
-  rows("body-metrics", [...doors, ...windows, ...measurements(data, [
+  const hasBody = observedRows("body-metrics", [...doors, ...windows, ...measurements(data, [
     ["sunroof_percent", "Sunroof", "%"], ["sunshade_percent", "Sunshade", "%"],
     ["window_anti_pinch", "Window anti-pinch", (value) => binary(value, "Active", "Inactive")],
     ["steering_angle_deg", "Steering angle", "°"],
@@ -350,7 +339,9 @@ function renderBody(data) {
     const level = data.radar?.[key];
     return [name, level === 14 ? "Clear" : telemetryValue(level, null, 0), null, level != null && level <= 2];
   });
-  rows("radar-metrics", [["Parking radar", summary, null, alert], ...radar]);
+  const hasRadar = observedRows("radar-metrics", [["Parking radar", summary, null, alert], ...radar]);
+  $("radar-details").hidden = !hasRadar;
+  $("body-panel").hidden = !(hasBody || hasTyres || hasRadar);
 }
 
 export function renderCards(data, evOnly) {
@@ -358,41 +349,9 @@ export function renderCards(data, evOnly) {
   renderBattery(data, evOnly);
   renderClimateReadings(data);
   renderBody(data);
-  rows("other-metrics", measurements(data, [
+  const other = observedRows("other-metrics", measurements(data, [
     ["odometer_km", "Odometer", "km", 0], ["trip_distance_km", "Trip distance", "km"],
     ["altitude_m", "Altitude", "m"], ["slope_deg", "Slope", "°"], ["pm25_ug_m3", "PM2.5", "µg/m³"],
   ]));
+  $("other-panel").hidden = !other;
 }
-
-const hardware = {
-  "CPU": ["CPU usage", "Core activity", "CPU frequency", "Uptime"],
-  "Memory": ["Total memory", "Memory usage", "Available memory", "App heap"],
-  "Graphics": ["GPU load", "Graphics frequency"],
-  "Thermal": ["Highest temperature", "Thermal zones", "Thermal status"],
-  "Device battery": ["Device battery level", "Battery temperature", "Charging status"],
-};
-
-export function renderHardware(query = "") {
-  const search = query.trim().toLowerCase();
-  const sections = Object.entries(hardware).flatMap(([title, readings]) => {
-    const matches = readings.filter((label) => (title + " " + label).toLowerCase().includes(search));
-    if (!matches.length) return [];
-    const panel = element("section", null, "panel");
-    const heading = element("div", null, "panel-heading");
-    heading.append(element("h2", title), element("span", matches.length + " readings", "label"));
-    const list = element("dl", null, "metric-list");
-    for (const label of matches) {
-      const row = element("div");
-      row.append(element("dt", label), element("dd", "Unavailable"));
-      list.append(row);
-    }
-    panel.append(heading, list);
-    return [panel];
-  });
-  $("hardware-sections").replaceChildren(...sections);
-  $("hardware-empty").hidden = sections.length > 0;
-}
-
-export const overlayReadings = {
-  speed_kmh: ["Speed", "km/h"], soc_percent: ["Battery", "%"], electric_range_km: ["Electric range", "km"],
-};

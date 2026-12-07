@@ -111,6 +111,27 @@ Server sends `command.execute` with command ID, action, parameters, expires_at (
 
 Errors use `{"error":{"code":"machine_code"}}`. Validation errors omit submitted values. Unknown/foreign vehicle IDs return 404. Development exposes generated `/openapi.json` and `/docs`; production disables both.
 
+## Vehicle profiles
+
+`GET /v1/vehicle-models` returns the BYD model catalog, including Chinese names and
+international aliases. Each entry has a stable model ID. Catalog values describe
+the model, and the owner sets the year of their individual vehicle separately.
+
+```http
+PATCH /v1/vehicles/{vehicle_id}
+Authorization: Bearer <owner access token>
+Content-Type: application/json
+
+{"display_name":"Road trip car","color":"#2e6f95","model_id":"byd_yuan_plus","model_year":2024}
+```
+
+The update returns the saved profile and its resolved catalog entry in `model`.
+Vehicle list and detail responses also include these fields. Omitted fields keep
+their existing values. Send `null` to clear the color, model, or year. The name
+is trimmed and required when supplied (1–80 characters). Colors use six-digit
+hex RGB and years are integers from 1900 to 2100. Profiles require the vehicle's
+owner credentials and can be edited while the head unit is offline.
+
 ## Full state catalog and privacy
 
 The REST response example above shows selected state fields for readability. Actual responses include all ordinary catalog observations, with nullable nested `doors`, `windows_percent`, `tire_pressure_kpa`, `tire_temp_c`, and `radar` objects. See the complete, machine-validated [state envelope example](examples/vehicle-state-v1.json), also usable as an Android contract fixture. Update its timestamps and UUID when sending it.
@@ -133,7 +154,10 @@ Response has the same shape. `GET /v1/vehicles/{vehicle_id}` reports the setting
 
 ## Upgrade compatibility
 
-Run the new Alembic migration before starting this version. It defaults all existing vehicles to `extended_sharing_enabled=false`. Existing snapshots are normalized on read and replaced by the next upload; no snapshot backfill is needed.
+Run `alembic upgrade head` before starting the upgraded API. Existing vehicles
+keep their names and start with color, model, and year unset. The earlier sharing
+migration defaults `extended_sharing_enabled` to false. Existing snapshots are
+normalized on read and replaced by the next upload.
 
 Legacy input names `range_km`, `cabin_temp_c`, `climate_target_c`, and `connector_status` are accepted and converted to `electric_range_km`, `inside_temp_c`, `driver_target_c`, and `charge_connector_connected`. Do not send both forms together. Responses and relayed state use the updated catalog names. Old `paused`, `fault`, `unknown` charging values and unknown gear become null; new clients must normalize unsupported source values to null before upload.
 

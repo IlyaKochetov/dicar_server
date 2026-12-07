@@ -20,12 +20,15 @@ def test_mobile_app_shell_and_assets(client):
         assert client.get("/app-assets/" + asset).status_code == 200
 
 
-def test_head_unit_navigation_and_settings(client):
+def test_remote_navigation_and_appearance_settings(client):
     response = client.get("/")
-    assert re.findall(r'data-tab="([a-z]+)"', response.text) == [
-        "twin", "cards", "hardware", "server",
-    ]
+    assert re.findall(r'data-tab="([a-z]+)"', response.text) == ["overview", "cards", "server"]
     assert '<dialog id="settings-dialog"' in response.text
+    assert 'id="overlay-button"' not in response.text
+    selectors = re.findall(r'<select[^>]+data-theme-select[^>]*>(.*?)</select>', response.text, re.S)
+    assert len(selectors) == 2
+    assert all(re.findall(r'<option value="([a-z]+)"', select) == ["system", "light", "dark"]
+               for select in selectors)
 
 
 def test_pwa_manifest_icons_and_root_worker(client):
@@ -46,8 +49,10 @@ def test_pwa_manifest_icons_and_root_worker(client):
     assert "javascript" in worker.headers["content-type"]
     assert worker.headers["cache-control"] == "no-store"
     assert worker.headers["service-worker-allowed"] == "/"
-    assert '"/app-assets/v4/dashboard.js"' in worker.text
-    assert client.get("/app-assets/v4/dashboard.js").status_code == 200
+    for asset in ("dashboard.js", "theme.js", "vehicle-profile.js"):
+        path = "/app-assets/v6/" + asset
+        assert f'"{path}"' in worker.text
+        assert client.get(path).status_code == 200
 
 
 def test_web_does_not_shadow_api_or_expose_source(client):

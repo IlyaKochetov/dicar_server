@@ -1,14 +1,14 @@
 import { api, clearSession, errorMessage, hasSession, signIn } from "./api.js";
 import { appendHistory, availability, demoVehicle, fresh, parsePairing, powertrainType, temperatureStep } from "./model.js";
-import { gearBadge, overlayReadings, powertrainStatus, renderCards, renderHardware, renderTwin,
-  rows, sourceLabel, telemetryValue } from "./dashboard.js";
+import { gearBadge, powertrainStatus, renderCards, renderOverview, sourceLabel, telemetryValue } from "./dashboard.js";
 import { decodeImageFile, decodeSource } from "./qr.js";
+import { openVehicleProfile, renderVehicleProfile, vehicleProfileSubmission } from "./vehicle-profile.js";
 
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
 const show = (id, visible) => { $(id).hidden = !visible; };
-const state = { demo: false, vehicle: null, vehicles: [], selected: null, tab: "twin",
-  connected: navigator.onLine, pending: false, target: null, dirty: false, epoch: 0, history: [], overlay: false, serverBusy: false };
+const state = { demo: false, vehicle: null, vehicles: [], selected: null, tab: "overview",
+  connected: navigator.onLine, pending: false, target: null, dirty: false, epoch: 0, history: [], serverBusy: false };
 let pollTimer;
 let refreshTask;
 let toastTimer;
@@ -18,8 +18,7 @@ let cameraGeneration = 0;
 let scanTimer;
 let pairDeadline = 0;
 let pairGeneration = 0;
-const headings = { twin: "Twin", cards: "Cards", hardware: "Hardware", server: "Server" };
-const preferenceIds = ["refresh-interval", "powertrain-layout", "overlay-content", "overlay-opacity"];
+const headings = { overview: "Overview", cards: "Cards", server: "Server" };
 let serverAction;
 
 function toast(message) {
@@ -45,14 +44,15 @@ function renderView() {
   for (const section of document.querySelectorAll("[data-view]")) {
     section.hidden = section.dataset.view !== state.tab;
   }
-  const telemetryTab = state.tab === "twin" || state.tab === "cards";
+  const telemetryTab = state.tab !== "server";
+  const data = state.vehicle?.state;
   show("empty-state", telemetryTab && !state.vehicle && state.connected);
+  show("telemetry-waiting", telemetryTab && Boolean(state.vehicle) && !data);
   if (!telemetryTab) return;
-  show(state.tab + "-view", Boolean(state.vehicle));
-  if (!state.vehicle) return;
-  const data = state.vehicle.state || {};
-  const layout = powertrainType(data, $("powertrain-layout").value);
-  if (state.tab === "twin") renderTwin(data, state.history, layout === "hybrid");
+  show(state.tab + "-view", Boolean(data));
+  if (!data) return;
+  const layout = powertrainType(data);
+  if (state.tab === "overview") renderOverview(data, state.history, layout === "hybrid");
   else renderCards(data, layout === "ev");
 }
 
@@ -64,7 +64,6 @@ function reset() {
   document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
   Object.assign(state, { vehicle: null, vehicles: [], selected: null, pending: false,
     target: null, dirty: false, demo: false, connected: navigator.onLine, history: [], serverBusy: false });
-  setOverlay(false);
   text("command-status", "");
   text("account-email", "—");
   text("vehicle-select", "");
@@ -106,7 +105,7 @@ async function openDashboard(demo = false) {
     text("logout-button", "Sign out");
     loadAccount(state.epoch);
   }
-  switchTab("twin");
+  switchTab("overview");
   renderVehicle();
   if (!demo) await refresh();
   schedulePoll();
@@ -143,7 +142,6 @@ function renderConnection() {
   text("freshness-label", freshnessLabel(vehicle?.observed_at, live));
   const source = sourceLabel(vehicle?.state?.source);
   text("source-label", source);
-  text("settings-source", source);
   show("network-banner", !state.connected && !state.demo);
 }
 
@@ -197,9 +195,16 @@ function canControl(action) {
 }
 
 function updateControls() {
+  const caps = state.vehicle?.capabilities;
+  const actions = caps?.remote_enabled ? (caps.actions ?? []) : [];
+  const temperature = actions.includes("climate.temperature");
+  show("climate-power", actions.includes("climate.power"));
+  show("auto-button", actions.includes("climate.auto"));
+  show("climate-target", temperature);
+  show("temperature-apply", temperature);
+  show("climate-actions", temperature || actions.includes("climate.auto"));
   $("climate-power").disabled = !canControl("climate.power");
   $("auto-button").disabled = !canControl("climate.auto");
-  const caps = state.vehicle?.capabilities;
   updateTemperatureControls(caps);
   text("control-reason", controlReason() ||
     (caps?.actions?.length ? "Available while parked. Your head unit checks every command." : "No remote climate capabilities reported."));
@@ -208,6 +213,7 @@ function updateControls() {
 
 function updateServerControls() {
   const canManage = canManageVehicle();
+  $("vehicle-profile-edit").disabled = !canManage;
   $("sharing-button").disabled = !canManage;
   $("unpair-button").disabled = !canManage;
 }
@@ -226,13 +232,16 @@ function updateTemperatureControls(caps) {
 function renderVehicle() {
   const data = state.vehicle?.state || {};
   renderConnection();
+  show("strip-gear", data.gear != null);
   gearBadge("strip-gear", data.gear);
-  text("powertrain-label", powertrainStatus(data));
+  const powertrain = powertrainStatus(data);
+  show("powertrain-label", Boolean(powertrain));
+  text("powertrain-label", powertrain);
+  show("strip-outside", data.outside_temp_c != null);
   text("strip-outside", "Outside " + telemetryValue(data.outside_temp_c, "°C"));
   renderView();
   renderClimate(data);
   renderServer();
-  renderOverlay();
 }
 
 function demoHistory(vehicle) {
@@ -255,16 +264,58 @@ function remoteLabel(vehicle) {
 
 function renderServer() {
   const vehicle = state.vehicle;
+  renderVehicleProfile(vehicle);
   show("paired-panel", Boolean(vehicle));
   text("pairing-summary", vehicle
     ? "Start pairing on a head unit to add it to this account."
     : "No vehicle paired. Start pairing on your head unit, then claim its code here.");
   $("pair-open").disabled = state.demo || state.serverBusy;
   if (!vehicle) return;
-  text("paired-name", vehicle.display_name);
   text("remote-access", remoteLabel(vehicle));
   text("sharing-status", vehicle.extended_sharing_enabled ? "Enabled" : "Off");
   text("sharing-button", vehicle.extended_sharing_enabled ? "Disable extended sharing" : "Enable extended sharing");
+}
+
+async function saveVehicleProfile(event) {
+  event.preventDefault();
+  if (!canManageVehicle()) return;
+  const { id, changes } = vehicleProfileSubmission();
+  const dialog = $("vehicle-profile-dialog");
+  if (state.vehicle.id !== id) return;
+  if (!Object.keys(changes).length) {
+    dialog.close();
+    return;
+  }
+
+  const epoch = ++state.epoch;
+  state.serverBusy = true;
+  $("vehicle-profile-save").disabled = true;
+  text("vehicle-profile-status", "");
+  renderVehicles();
+  updateControls();
+  try {
+    const profile = await api("/v1/vehicles/" + id, { method: "PATCH", body: JSON.stringify(changes) });
+    if (epoch !== state.epoch) return;
+    Object.assign(state.vehicle, profile);
+    state.vehicles = state.vehicles.map((vehicle) => vehicle.id === id ? { ...vehicle, ...profile } : vehicle);
+    renderServer();
+    dialog.close();
+    toast("Vehicle profile saved.");
+  } catch (error) {
+    if (epoch === state.epoch) {
+      if (dialog.open) text("vehicle-profile-status", errorMessage(error));
+      else toast(errorMessage(error));
+    }
+  } finally {
+    if (epoch === state.epoch) {
+      state.serverBusy = false;
+      $("vehicle-profile-save").disabled = false;
+      renderVehicles();
+      renderServer();
+      updateControls();
+      schedulePoll();
+    }
+  }
 }
 
 function confirmServerAction(remove) {
@@ -334,37 +385,17 @@ function commitServerAction(id, remove, enable) {
   renderVehicles();
 }
 
-function setOverlay(open) {
-  state.overlay = open;
-  $("overlay-button").setAttribute("aria-pressed", String(open));
-  show("telemetry-overlay", open);
-  if (open) renderOverlay();
-}
-
-function renderOverlay() {
-  if (!state.overlay) return;
-  const key = $("overlay-content").value;
-  const [label, unit] = overlayReadings[key];
-  text("overlay-label", label);
-  text("overlay-reading", telemetryValue(state.vehicle?.state?.[key], unit, 0));
-  $("telemetry-overlay").style.opacity = $("overlay-opacity").value / 100;
-}
-
-function restorePreferences() {
-  for (const id of preferenceIds) {
-    const input = $(id);
-    const original = input.value;
-    try { input.value = localStorage.getItem("dicar-" + id) ?? original; }
-    catch { /* Settings still work for this session. */ }
-    if (!input.value) input.value = original;
-    input.addEventListener("change", () => {
-      try { localStorage.setItem("dicar-" + id, input.value); }
-      catch { /* Settings still work for this session. */ }
-      if (id === "refresh-interval") schedulePoll();
-      else if (id === "powertrain-layout") renderView();
-      else renderOverlay();
-    });
-  }
+function restoreRefreshInterval() {
+  const input = $("refresh-interval");
+  const original = input.value;
+  try { input.value = localStorage.getItem("dicar-refresh-interval") ?? original; }
+  catch { /* Refresh settings still work for this session. */ }
+  if (!input.value) input.value = original;
+  input.addEventListener("change", () => {
+    try { localStorage.setItem("dicar-refresh-interval", input.value); }
+    catch { /* Refresh settings still work for this session. */ }
+    schedulePoll();
+  });
 }
 
 async function refresh({ feedback = false } = {}) {
@@ -716,13 +747,11 @@ $("demo-enter").addEventListener("click", () => openDashboard(true));
 $("demo-exit").addEventListener("click", showLogin);
 $("logout-button").addEventListener("click", logout);
 $("settings-button").addEventListener("click", () => $("settings-dialog").showModal());
+$("vehicle-profile-edit").addEventListener("click", () => openVehicleProfile(state.vehicle));
+$("vehicle-profile-form").addEventListener("submit", saveVehicleProfile);
 $("sharing-button").addEventListener("click", () => confirmServerAction(false));
 $("unpair-button").addEventListener("click", () => confirmServerAction(true));
 $("server-confirm-apply").addEventListener("click", applyServerAction);
-$("overlay-button").addEventListener("click", () => setOverlay(!state.overlay));
-$("overlay-close").addEventListener("click", () => setOverlay(false));
-$("overlay-opacity").addEventListener("input", renderOverlay);
-$("hardware-search").addEventListener("input", (event) => renderHardware(event.target.value));
 $("refresh-button").addEventListener("click", async () => {
   if (state.demo) { toast("Demo preview. Sign in to receive live readings."); return; }
   await refresh({ feedback: true });
@@ -804,8 +833,6 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
     .catch(() => toast("Offline setup is unavailable. DiCar still works while connected."));
 }
-restorePreferences();
-rows("hardware-summary", ["CPU", "Memory", "Memory usage", "Highest temperature", "Uptime"].map((label) => [label, "—"]));
-renderHardware();
+restoreRefreshInterval();
 if (new URLSearchParams(location.search).get("demo") === "1") openDashboard(true);
 else if (hasSession()) openDashboard();

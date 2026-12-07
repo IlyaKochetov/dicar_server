@@ -45,6 +45,7 @@ def test_existing_vehicle_defaults_to_private_sharing(tmp_path, monkeypatch):
             vehicle = await db.get(Vehicle, "car")
             assert vehicle.display_name == "Existing vehicle"
             assert vehicle.extended_sharing_enabled is False
+            assert vehicle.color is vehicle.model_id is vehicle.model_year is None
         await engine.dispose()
 
     asyncio.run(verify())

@@ -36,6 +36,9 @@ class Vehicle(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     display_name: Mapped[str] = mapped_column(String(80), default="My vehicle")
+    color: Mapped[str | None] = mapped_column(String(7))
+    model_id: Mapped[str | None] = mapped_column(String(64))
+    model_year: Mapped[int | None]
     extended_sharing_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
     last_seen_at: Mapped[float | None] = mapped_column(Float)

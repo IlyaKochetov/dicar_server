@@ -37,6 +37,6 @@ def mount_web(app: FastAPI) -> None:
         )
 
     assets = StaticFiles(directory=WEB_ROOT)
-    # Older workers cache the unversioned paths while this shell rolls out.
-    app.mount("/app-assets/v4", assets, name="app-assets-v4")
+    # Older workers cache the previous asset paths while this shell rolls out.
+    app.mount("/app-assets/v6", assets, name="app-assets-v6")
     app.mount("/app-assets", assets, name="app-assets")

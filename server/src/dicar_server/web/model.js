@@ -78,6 +78,7 @@ function validPairingCredentials(id, secret) {
 export function closures(values, keys, closed) {
   if (!values) return "Unavailable";
   const readings = keys.map((key) => values[key]);
+  if (readings.every((value) => value == null)) return "Unavailable";
   const open = readings.filter((value) => value != null && value !== closed).length;
   if (open) return `${open} open`;
   if (readings.some((value) => value == null)) return "Partial data";

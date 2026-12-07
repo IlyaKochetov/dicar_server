@@ -40,9 +40,12 @@ from dicar_server.models.protocol import (
     Temperature,
     TokenPair,
     VehicleDetail,
+    VehicleProfile,
+    VehicleProfileUpdate,
     VehicleSummary,
     utc,
 )
+from dicar_server.models.vehicle_catalog import MODELS_BY_ID, VEHICLE_MODELS, VehicleModel
 from dicar_server.security.auth import (
     DUMMY_HASH,
     access,
@@ -342,6 +345,21 @@ async def cancel(pairing_id: UUID, request: Request, db=Depends(session)):
     return {"state": "cancelled"}
 
 
+def profile_view(record: Vehicle) -> VehicleProfile:
+    return VehicleProfile(
+        display_name=record.display_name,
+        color=record.color,
+        model_id=record.model_id,
+        model_year=record.model_year,
+        model=MODELS_BY_ID.get(record.model_id or ""),
+    )
+
+
+@router.get("/v1/vehicle-models", response_model=list[VehicleModel])
+async def vehicle_models():
+    return list(VEHICLE_MODELS)
+
+
 @router.get("/v1/vehicles", response_model=list[VehicleSummary])
 async def vehicles(request: Request, who=Depends(identity), db=Depends(session)):
     rows = (
@@ -350,7 +368,7 @@ async def vehicles(request: Request, who=Depends(identity), db=Depends(session))
         )
     ).all()
     return [
-        {"id": v.id, "display_name": v.display_name, **await snapshot(request.app, db, v.id)}
+        {"id": v.id, **profile_view(v).model_dump(), **await snapshot(request.app, db, v.id)}
         for v in rows
     ]
 
@@ -361,13 +379,35 @@ async def vehicle(vehicle_id: UUID, request: Request, who=Depends(identity), db=
     car = request.app.state.registry.cars.get(record.id)
     return {
         "id": record.id,
-        "display_name": record.display_name,
+        **profile_view(record).model_dump(),
         "last_seen_at": utc(record.last_seen_at),
         "protocol_version": 1,
         "extended_sharing_enabled": record.extended_sharing_enabled,
         "capabilities": car.capabilities.model_dump() if car else None,
         **await snapshot(request.app, db, record.id),
     }
+
+
+@router.patch("/v1/vehicles/{vehicle_id}", response_model=VehicleProfile)
+async def update_vehicle_profile(
+    vehicle_id: UUID,
+    body: VehicleProfileUpdate,
+    request: Request,
+    who=Depends(identity),
+    db=Depends(session),
+):
+    vid, owner_id = str(vehicle_id), who[0].id
+    await owned(db, vid, owner_id)
+    lock = request.app.state.registry.locks.setdefault(vid, asyncio.Lock())
+    async with lock:
+        await db.rollback()
+        record = await owned(db, vid, owner_id)
+        for field, value in body.model_dump(exclude_unset=True).items():
+            setattr(record, field, value)
+        if db.is_modified(record):
+            audit(db, "owner", owner_id, "vehicle_profile_updated", vid)
+            await db.commit()
+        return profile_view(record)
 
 
 @router.get("/v1/vehicles/{vehicle_id}/state", response_model=Snapshot)

@@ -212,6 +212,19 @@ These are **example values**, not actual readings. JSON field names and enumerat
 
 Publish an allowlisted snapshot approximately every **10 seconds** while active, plus significant changes (with throttling). Include timestamp and source/quality flags. Send `null` for unavailable measurements; do not convert unknown to zero.
 
+### Car → server: optional GPS position and hardware info
+
+This proposed v1 extension adds two optional objects to the `vehicle.state` payload. The [deployed v1 protocol](protocol-v1.md) rejects these fields until the extension is implemented. Servers that accept them advertise `gps_position` and `hardware_info` independently in `/.well-known/dicar` → `capabilities`. The head unit sends each object only when the server advertises its capability and the user enables that category locally.
+
+| Payload member | Allowlisted fields |
+|---|---|
+| `gps_position` | Required `observed_at` (UTC RFC 3339 fix time), `latitude_deg` and `longitude_deg` (finite WGS 84 decimal degrees within −90 to 90 and −180 to 180, inclusive). Optional `accuracy_m` (finite, nonnegative horizontal accuracy in meters). |
+| `hardware_info` | Required `observed_at` (UTC RFC 3339 sample time). Optional `device_model` and `cpu_model` (non-unique model names, up to 128 characters each), `cpu_usage_percent` (0–100), `ram_total_bytes`, `ram_available_bytes`, `max_temperature_c` (finite degrees Celsius) and `uptime_s`. Byte counts and uptime are nonnegative integers. |
+
+The server validates each object with a strict schema, rejects unknown members and rejects observation times more than five seconds ahead of server time. These objects carry their own timestamps and are outside the vehicle `source` and `quality` fields. With sharing enabled, send `null` for an unavailable object, such as when GPS has no fix. Use the actual observation time, including when a later snapshot repeats the same observation. Clients must use that time and the connection state to determine freshness, using the same 30-second default threshold.
+
+Snapshots replace the prior state. The head unit omits an entire object when its opt-in is off, and omits `gps_position` if Android location permission is missing or revoked. When sharing stops, discard queued data for that category and send a replacement snapshot promptly, or on first reconnect if offline. The server removes the omitted object from the stored snapshot and from the next owner REST and WebSocket state updates. Owner clients replace their cached state on each complete update.
+
 ### Server → car: command
 
 ```json
@@ -259,9 +272,9 @@ Define explicit Pydantic models with JSON schema and contract tests for every fi
 
 Include `source` (`byd_auto`, `di_plus`, or `mock`) and `quality`, mapping field names to `measured`, `derived`, or `unknown`. Clearly identify mock data. A snapshot timestamp does not establish freshness of each observation: the car must track speed and gear freshness independently for safety checks. Preserve provenance of derived readings and never forward unsanitized source errors.
 
-**Default privacy:** no VIN, GPS coordinates, Android ID, SIM details, hardware serial numbers, MACs, arbitrary system properties or per-second raw telemetry upload. Location is a separate **explicit opt-in** feature requiring a client-side permission and a server capability declaration.
+**Default privacy:** GPS and hardware sharing are independently off by default. Both require informed opt-in on the head unit, in addition to ordinary remote sharing. GPS also requires Android location permission. Pairing, remote climate, extended telemetry, and changes made from owner clients cannot enable either category. VIN, Android ID, SIM details, hardware serial numbers, MAC addresses, arbitrary system properties and per-second raw telemetry uploads are excluded.
 
-Store **only the latest allowlisted snapshot** per vehicle in v1, with source and receive timestamps; no historical location or continuous trip recording. Mark a snapshot stale after **30 seconds**, even if the user remains online. Allow owners to delete stored snapshots when unpairing.
+Store **only the latest allowlisted snapshot** per vehicle in v1, including any opted-in GPS position and hardware info. The server exposes both objects only to authorized owners via `GET /v1/vehicles/{id}/state` and `vehicle.state` WebSocket events. Mark a snapshot stale after **30 seconds**, even if the user remains online. Purge both objects when unpairing and keep no location or hardware history. An opt-out made offline takes effect on the server when the head unit sends its replacement snapshot.
 
 Data retention defaults (configurable by operator): pairing records 24 hours max, command/audit metadata 30 days, revocation/security records according to documented security policy. Do not put sensitive state in access logs.
 
@@ -379,9 +392,9 @@ Document database backup/restore, admin account recovery, configuration upgrades
 - Apply rate limits to login, registration, pairing, command submission and WebSocket connection attempts. For hosted/multi-worker deployments, use a shared limiter rather than worker-local counters.
 - Verify WebSocket authentication on handshake; close sessions promptly on revocation, unpairing or expired authorization.
 - Explicitly bound message size, JSON nesting, number of connections per account/vehicle, concurrent pending commands and idle time.
-- Use structured logs with request ID and non-sensitive event codes; never log passwords, tokens, QR secrets, live GPS or whole telemetry payloads.
+- Use structured logs with request ID and non-sensitive event codes. Exclude passwords, tokens, QR secrets, GPS positions, hardware info and whole telemetry payloads from logs. Keep GPS and hardware data out of audit records and metrics.
 - Prefer minimal account PII. Support data export and deletion, define server operator privacy responsibilities and document hosted telemetry visibility.
-- Refuse all remote operations when the client reports motion or the head unit cannot verify it is parked. Do not rely only on the possibly stale server snapshot.
+- Refuse remote commands when the client reports motion or the head unit cannot verify it is parked. Do not rely only on the possibly stale server snapshot.
 - Do not expose `/docs`, `/redoc`, `/metrics`, admin operations or debug endpoints publicly by default in production.
 - Provide CI checks for dependency advisories, static analysis, tests and migration consistency.
 - Keep device-to-server encrypted transport independent of Android/Google Play Services.
@@ -403,6 +416,7 @@ Document database backup/restore, admin account recovery, configuration upgrades
 ### Head-unit Android app
 
 - Add Remote Access screen: disabled by default; configurable server URL; pair/unpair; show connection and error state.
+- Provide separate **Share GPS position** and **Share head-unit hardware info** toggles. Before enabling either, disclose what is sent, that the selected backend operator can see it, and how the latest snapshot is retained and cleared.
 - Add outbound connector using the server's v1 JSON protocol and the existing VehicleRepository.
 - Upload **only allowlisted fields**. Update the current app's "no vehicle data uploaded" privacy text when remote access is enabled; accurately state the selected backend receives telemetry.
 - No bypass of Android sleep restrictions. If head unit is suspended or powered off, report it offline.
@@ -421,7 +435,7 @@ Document database backup/restore, admin account recovery, configuration upgrades
 2. Dockerfile, Docker Compose, Caddy example and documented self-hosted first-user bootstrap.
 3. Hosted mode with per-user data isolation; registration disabled by default, optional verified registration.
 4. Functional car/phone pairing, credential lifecycle, disconnect and unpair.
-5. State relay, freshness metadata, climate command relay, expiry/idempotency, audit and safety checks.
+5. State relay with opt-in GPS position and hardware info, freshness metadata, climate command relay, expiry/idempotency, audit and safety checks.
 6. Python unit/integration/security tests with mocked head-unit and phone WebSocket clients.
 7. `docs/protocol-v1.md` and `docs/self-hosting.md`, including concrete request/response examples.
 8. GitHub Actions workflow to lint, test, build server image, run migrations and verify startup.
@@ -451,6 +465,9 @@ Document database backup/restore, admin account recovery, configuration upgrades
 - Server crash/restart and intermittent connectivity do not trigger stale command replay.
 - A successful send without readback is reported `sent_unconfirmed`, never `confirmed`.
 - Missing telemetry values remain `null` and state is stale after 30 seconds.
+- With both toggles off, GPS and hardware objects are absent from uploads, storage and owner responses. Enabling one toggle shares only its own category. The head unit omits each object on servers that lack the corresponding capability.
+- Turning off either toggle or revoking Android location permission clears the affected object on the next accepted snapshot. An older GPS or hardware observation stays stale when ordinary vehicle readings refresh.
+- GPS and hardware objects with unknown fields, invalid timestamps or out-of-range values are rejected. Only the paired vehicle can submit them and only authorized owners can retrieve them.
 - Self-hosted private domains work with valid TLS trust; no requirement for Google Play Services.
 - Reuse of remote credential from another server/vehicle is rejected.
 - Protocol contract tests cover the exact v1 JSON schema and are reusable by Android clients.
@@ -461,7 +478,7 @@ The defaults above define an achievable MVP. Future design decisions should be e
 
 - Whether to provide a managed public default server and its account verification/abuse policy.
 - Hosting and subscription costs, legal/privacy policy, retention and account recovery.
-- Additional features such as location, telemetry history, Home Assistant/MQTT integration, push notifications and more sensitive commands.
+- Additional features such as telemetry history, Home Assistant/MQTT integration, push notifications and more sensitive commands.
 - Techniques for reaching a sleeping head unit (possibly T-Box integration), which **cannot be solved by the relay server alone**.
 - Production horizontal scaling with PostgreSQL/Redis and shared connection routing.
 
