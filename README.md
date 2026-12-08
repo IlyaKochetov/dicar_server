@@ -2,6 +2,8 @@
 
 Python 3.12+ FastAPI backend for independently hosted DiCar clients. Charging telemetry is the primary read-only flow: battery percentage, estimated range, charging and connector status, with explicit freshness and connection metadata.
 
+The companion Android app for BYD DiLink head units is [DiCar (`dicar2`)](https://github.com/IlyaKochetov/dicar2).
+
 See [self-hosting](docs/self-hosting.md), [head-unit integration and authorization](docs/head-unit-integration.md), [protocol v1](docs/protocol-v1.md), and the [source specification](docs/server-specification.md).
 
 The same container serves the mobile-friendly web app at `/`: owner sign-in, pairing, vehicle and charging status, guarded climate controls, and a clearly marked demo. The installable PWA caches only its public interface for offline use; live data and controls require a connection. No separate frontend build or hosting service is needed.
@@ -25,3 +27,11 @@ build step, CDN, or additional runtime dependency.
 Install from Settings or your browser's **Add to Home Screen / Install app** menu.
 See [mobile client details](docs/mobile-client.md) for pairing, browser support,
 offline behavior, and development checks.
+
+### Screenshots
+
+The web app in demo mode with sample vehicle data.
+
+![DiCar overview showing battery level, electric range, charging status, and trends](docs/screenshots/overview.webp)
+
+![DiCar telemetry showing charging details, powertrain, climate controls, and tire readings](docs/screenshots/telemetry.webp)
