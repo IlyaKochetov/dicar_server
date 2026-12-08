@@ -1,4 +1,4 @@
-import { locale, setMessage } from "./i18n.js";
+import { locale, setMessage, t } from "./i18n.js";
 import { api, errorMessage } from "./api.js";
 import { drawRoute, gpsDateWindows, projectRoute, todayForDateInput } from "./gps-route.js";
 import { openStreetMapUrl } from "./model.js";
@@ -34,8 +34,12 @@ export function renderGpsHistory(current, visible, online) {
 function renderActions() {
   const enabled = vehicle.gps_history_enabled;
   const hasConsent = Object.hasOwn(vehicle.state || {}, "gps_position");
-  message("gps-history-toggle", enabled ? "Disable and delete history" : "Enable GPS history");
-  $("gps-history-toggle").disabled = saving || !connected || (!enabled && !hasConsent);
+  const action = $("gps-history-toggle");
+  action.setAttribute("aria-label", t(enabled ? "Disable and delete history" : "Enable GPS history"));
+  action.classList.toggle("gps-history-delete", enabled);
+  action.disabled = saving || !connected || (!enabled && !hasConsent);
+  show("gps-history-enable-label", !enabled);
+  $("gps-history-delete-icon").toggleAttribute("hidden", !enabled);
   show("gps-replay-form", enabled);
 }
 

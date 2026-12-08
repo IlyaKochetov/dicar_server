@@ -187,6 +187,23 @@ meter::-moz-meter-bar { background: currentColor; border-radius: inherit; }
 .location-hotspot-coordinate { font-size: .79rem; overflow-wrap: anywhere; }
 .location-hotspot-duration { font-size: .85rem; white-space: nowrap; }
 .location-history { background: var(--bs-body-bg); }
+.gps-history-delete { position: relative; min-width: 2rem; color: var(--bs-danger-text-emphasis); }
+.gps-history-delete:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  z-index: 3;
+  inset-inline-end: 0;
+  top: calc(100% + .35rem);
+  width: max-content;
+  max-width: 70vw;
+  padding: .3rem .55rem;
+  border-radius: .35rem;
+  background: var(--bs-emphasis-color);
+  color: var(--bs-body-bg);
+  font-size: .75rem;
+  text-align: start;
+  pointer-events: none;
+}
 .location-date-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .65rem; margin-top: .8rem; }
 .location-date-range .form-control { min-width: 0; }
 .location-date-range button { grid-column: 1 / -1; }

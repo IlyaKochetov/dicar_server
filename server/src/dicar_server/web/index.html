@@ -203,7 +203,10 @@
               <section id="gps-history" class="location-history" aria-labelledby="gps-history-title">
                 <div class="location-panel-heading">
                   <h3 id="gps-history-title" class="h6 mb-0" data-i18n>GPS history</h3>
-                  <button id="gps-history-toggle" class="btn btn-outline-secondary btn-sm" type="button" aria-haspopup="dialog" data-i18n>Enable GPS history</button>
+                  <button id="gps-history-toggle" class="btn btn-outline-secondary btn-sm" type="button" aria-haspopup="dialog">
+                    <span id="gps-history-enable-label" data-i18n>Enable GPS history</span>
+                    <svg id="gps-history-delete-icon" class="icon" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>
+                  </button>
                 </div>
                 <form id="gps-replay-form" class="location-date-range" hidden>
                   <div><label class="form-label small mb-1" for="gps-replay-start" data-i18n>Start date</label><input id="gps-replay-start" class="form-control" type="date" required></div>
