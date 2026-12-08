@@ -1,9 +1,10 @@
-const CACHE = "dicar-shell-v12";
-const SHELL = ["/", "/app-assets/v12/app.css", "/app-assets/v12/theme.js", "/app-assets/v12/app.js", "/app-assets/v12/model.js",
-  "/app-assets/v12/api.js", "/app-assets/v12/dashboard.js", "/app-assets/v12/vehicle-profile.js",
-  "/app-assets/v12/qr.js", "/app-assets/v12/gps-history.js", "/app-assets/v12/gps-route.js", "/app-assets/v12/vendor/jsqr.js",
-  "/app-assets/v12/vendor/bootstrap.min.css", "/app-assets/v12/vendor/tabler-icons.svg",
-  "/app-assets/v12/location-map.js", "/app-assets/v12/vendor/leaflet.css", "/app-assets/v12/vendor/leaflet.js",
+const CACHE = "dicar-shell-v14";
+const SHELL = ["/", "/app-assets/v14/app.css", "/app-assets/v14/theme.js", "/app-assets/v14/app.js", "/app-assets/v14/model.js",
+  "/app-assets/v14/i18n.js", "/app-assets/v14/ru.js",
+  "/app-assets/v14/api.js", "/app-assets/v14/dashboard.js", "/app-assets/v14/vehicle-profile.js",
+  "/app-assets/v14/qr.js", "/app-assets/v14/gps-history.js", "/app-assets/v14/gps-route.js", "/app-assets/v14/vendor/jsqr.js",
+  "/app-assets/v14/vendor/bootstrap.min.css", "/app-assets/v14/vendor/tabler-icons.svg",
+  "/app-assets/v14/location-map.js", "/app-assets/v14/vendor/leaflet.css", "/app-assets/v14/vendor/leaflet.js",
   "/app-assets/vendor/leaflet-empty.gif",
   "/app-assets/icons/icon-192.png", "/app-assets/icons/icon-512.png", "/manifest.webmanifest"];
 

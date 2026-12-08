@@ -37,6 +37,8 @@ def mount_web(app: FastAPI) -> None:
         )
 
     assets = StaticFiles(directory=WEB_ROOT)
+    app.mount("/app-assets/v14", assets, name="app-assets-v14")
+    app.mount("/app-assets/v13", assets, name="app-assets-v13")
     app.mount("/app-assets/v12", assets, name="app-assets-v12")
     app.mount("/app-assets/v11", assets, name="app-assets-v11")
     app.mount("/app-assets/v10", assets, name="app-assets-v10")

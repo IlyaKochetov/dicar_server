@@ -1,4 +1,6 @@
+import { setMessage, t } from "./i18n.js";
 import { api, errorMessage } from "./api.js";
+import { vehicleDisplayName } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
 const dialog = $("vehicle-profile-dialog");
@@ -48,10 +50,10 @@ export function renderVehicleProfile(vehicle) {
   renderVehicleImage($("paired-vehicle-image"), vehicle);
   if (!vehicle) return;
   const { model, color, model_year: year } = vehicle;
-  $("paired-name").textContent = vehicle.display_name;
-  $("paired-model").textContent = model ? `${model.brand} ${modelLabel(model)}` : "Unassigned";
-  $("paired-year").textContent = year ?? "Unassigned";
-  $("paired-color").textContent = vehiclePaint(vehicle)?.name ?? color ?? "Unassigned";
+  $("paired-name").textContent = vehicleDisplayName(vehicle);
+  $("paired-model").textContent = model ? `${model.brand} ${modelLabel(model)}` : t("Unassigned");
+  $("paired-year").textContent = year ?? t("Unassigned");
+  $("paired-color").textContent = vehiclePaint(vehicle)?.name ?? color ?? t("Unassigned");
   renderSwatch($("paired-color-swatch"), color);
 }
 
@@ -69,10 +71,10 @@ function renderSwatch(swatch, color) {
 }
 
 function setModelOptions(models, vehicle) {
-  const options = [new Option("Unassigned", "")];
+  const options = [new Option(t("Unassigned"), "")];
   for (const [series, label] of Object.entries(groups)) {
     const group = document.createElement("optgroup");
-    group.label = label;
+    group.label = t(label);
     for (const model of models.filter((entry) => entry.series === series)) {
       group.append(new Option(modelLabel(model), model.id));
     }
@@ -88,7 +90,7 @@ function setModelOptions(models, vehicle) {
 
 function setModelStatus(message) {
   const status = $("vehicle-model-status");
-  status.textContent = message;
+  setMessage(status, message);
   status.hidden = !message;
 }
 
@@ -100,9 +102,9 @@ function setCustomColor(color) {
 function setPaintOptions(model, paintId) {
   const paints = paintsFor(model);
   paintSelect.replaceChildren(
-    new Option("Unassigned", ""),
+    new Option(t("Unassigned"), ""),
     ...paints.map((paint) => new Option(paint.name, paint.id)),
-    new Option("Custom color", customPaint),
+    new Option(t("Custom color"), customPaint),
   );
   paintSelect.disabled = paints.length === 0;
   $("vehicle-paint-controls").hidden = paintSelect.disabled;
@@ -140,7 +142,7 @@ export function openVehicleProfile(vehicle) {
   $("vehicle-name").value = vehicle.display_name;
   $("vehicle-year").value = vehicle.model_year ?? "";
   setCustomColor(vehicle.color);
-  $("vehicle-profile-status").textContent = "";
+  setMessage($("vehicle-profile-status"), "");
   $("vehicle-profile-save").disabled = false;
   setModelOptions(catalog ?? [], vehicle);
   modelSelect.disabled = !catalog;

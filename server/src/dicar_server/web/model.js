@@ -1,6 +1,8 @@
+import { locale, t } from "./i18n.js";
+
 export function number(value, digits = 0) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value);
+  return new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(value);
 }
 
 export function fresh(vehicle, now = Date.now()) {
@@ -121,7 +123,7 @@ export function radarStatus(radar) {
   const levels = radarPositions.map(([key]) => radar?.[key]).filter((level) => level != null);
   if (!levels.length) return ["Unavailable", false];
   const nearest = Math.min(...levels);
-  if (nearest < 14) return [`Level ${nearest}`, nearest <= 2];
+  if (nearest < 14) return [t("Level {level}", { level: nearest }), nearest <= 2];
   return [levels.length === radarPositions.length ? "Clear" : "Partial data", false];
 }
 
@@ -146,6 +148,10 @@ function historySample(time, data) {
   return { time, source, power_kw: power_kw ?? null,
     engine_rpm: engine_rpm ?? null, motor_rpm: motor_rpm_front ?? motor_rpm_rear ?? null,
     electric_range_km: electric_range_km ?? null, soc_percent: soc_percent ?? null };
+}
+
+export function vehicleDisplayName(vehicle) {
+  return vehicle?.id === "demo" ? t("Demo EV") : vehicle?.display_name ?? t("No vehicle");
 }
 
 export function demoVehicle() {

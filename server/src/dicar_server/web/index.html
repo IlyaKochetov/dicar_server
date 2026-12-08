@@ -5,54 +5,62 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#F4F7FB" data-theme-color="light" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#171C23" data-theme-color="dark" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="Manage your vehicle and view battery, charging, and telemetry from your DiCar head unit.">
+  <meta name="description" content="Manage your vehicle and view battery, charging, and telemetry from your DiCar head unit." data-i18n-attrs="content">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/app-assets/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/app-assets/icons/icon-192.png">
-  <script src="/app-assets/v12/theme.js"></script>
-  <link rel="stylesheet" href="/app-assets/v12/vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="/app-assets/v12/vendor/leaflet.css">
-  <link rel="stylesheet" href="/app-assets/v12/app.css">
-  <script defer src="/app-assets/v12/vendor/leaflet.js"></script>
-  <script type="module" src="/app-assets/v12/app.js"></script>
+  <script src="/app-assets/v14/theme.js"></script>
+  <link rel="stylesheet" href="/app-assets/v14/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/app-assets/v14/vendor/leaflet.css">
+  <link rel="stylesheet" href="/app-assets/v14/app.css">
+  <script defer src="/app-assets/v14/vendor/leaflet.js"></script>
+  <script type="module" src="/app-assets/v14/app.js"></script>
   <title>DiCar Remote</title>
 </head>
 <body class="bg-body-tertiary">
-  <a class="skip-link visually-hidden-focusable position-fixed top-0 start-0 bg-body p-3 z-3" href="#auth-main">Skip to content</a>
+  <a class="skip-link visually-hidden-focusable position-fixed top-0 start-0 bg-body p-3 z-3" href="#auth-main" data-i18n>Skip to content</a>
 
   <div id="auth-view" class="container py-4 py-sm-5">
     <main id="auth-main" class="row justify-content-center" tabindex="-1">
       <div class="col-12 col-sm-9 col-md-7 col-lg-5">
         <a class="d-inline-flex align-items-center gap-2 link-body-emphasis text-decoration-none mb-4" href="/">
-          <span class="brand-mark rounded-3 bg-primary text-white d-inline-flex align-items-center justify-content-center"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#car"></use></svg></span>
+          <span class="brand-mark rounded-3 bg-primary text-white d-inline-flex align-items-center justify-content-center"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#car"></use></svg></span>
           <span class="fs-4 fw-bold">DiCar</span>
         </a>
         <section class="card shadow-sm" aria-labelledby="login-title">
           <div class="card-body p-4 p-md-5">
-            <h1 id="login-title" class="h3 mb-2">Sign in</h1>
-            <p class="text-body-secondary mb-4">Use your DiCar server account to manage your vehicle.</p>
+            <h1 id="login-title" class="h3 mb-2" data-i18n>Sign in</h1>
+            <p class="text-body-secondary mb-4" data-i18n>Use your DiCar server account to manage your vehicle.</p>
             <form id="login-form">
               <div class="mb-3">
-                <label class="form-label" for="email">Email address</label>
+                <label class="form-label" for="email" data-i18n>Email address</label>
                 <input class="form-control" id="email" name="email" type="email" autocomplete="username" required maxlength="254">
               </div>
               <div class="mb-3">
-                <label class="form-label" for="password">Password</label>
+                <label class="form-label" for="password" data-i18n>Password</label>
                 <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
               </div>
               <p id="login-error" class="small text-danger" role="alert"></p>
-              <button class="btn btn-primary w-100" id="login-submit" type="submit">Sign in</button>
+              <button class="btn btn-primary w-100" id="login-submit" type="submit" data-i18n>Sign in</button>
             </form>
-            <button id="demo-enter" class="btn btn-outline-secondary w-100 mt-2" type="button">View demo</button>
+            <button id="demo-enter" class="btn btn-outline-secondary w-100 mt-2" type="button" data-i18n>View demo</button>
             <hr class="my-4">
             <div class="d-flex align-items-center justify-content-between gap-3">
-              <label class="form-label mb-0" for="login-theme">Appearance</label>
-              <select id="login-theme" class="form-select form-select-sm w-auto" data-theme-select><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+              <label class="form-label mb-0" for="login-theme" data-i18n>Appearance</label>
+              <select id="login-theme" class="form-select form-select-sm w-auto" data-theme-select><option value="system" data-i18n>System</option><option value="light" data-i18n>Light</option><option value="dark" data-i18n>Dark</option></select>
+            </div>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+              <label class="form-label mb-0" for="login-language" data-i18n>Language</label>
+              <select id="login-language" class="form-select form-select-sm w-auto" data-language-select>
+                <option value="system" data-i18n>Browser default</option>
+                <option value="en" lang="en">English</option>
+                <option value="ru" lang="ru">Русский</option>
+              </select>
             </div>
           </div>
         </section>
-        <button class="btn btn-link px-0 mt-2 install-trigger" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#download"></use></svg> Install DiCar</button>
+        <button class="btn btn-link px-0 mt-2 install-trigger" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#download"></use></svg> <span data-i18n>Install DiCar</span></button>
       </div>
     </main>
   </div>
@@ -60,36 +68,36 @@
   <div id="app-view" hidden>
     <header class="bg-body border-bottom">
       <div class="container navbar gap-2 px-3 py-2 py-lg-3">
-        <a class="navbar-brand d-inline-flex gap-2 align-items-center fw-bold me-0" href="/" aria-label="DiCar home">
-          <span class="brand-mark rounded-3 bg-primary text-white d-inline-flex align-items-center justify-content-center"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#car"></use></svg></span>DiCar
+        <a class="navbar-brand d-inline-flex gap-2 align-items-center fw-bold me-0" href="/" aria-label="DiCar home" data-i18n-attrs="aria-label">
+          <span class="brand-mark rounded-3 bg-primary text-white d-inline-flex align-items-center justify-content-center"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#car"></use></svg></span>DiCar
         </a>
-        <nav class="nav nav-pills nav-fill flex-nowrap col-12 col-lg-auto order-3 order-lg-0 gap-1" aria-label="Main navigation">
-          <button type="button" data-tab="overview" class="nav-link px-2 px-sm-3 active" aria-current="page"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#layout-dashboard"></use></svg>Overview</button>
-          <button type="button" data-tab="cards" class="nav-link px-2 px-sm-3"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#activity"></use></svg>Telemetry</button>
-          <button type="button" data-tab="server" class="nav-link px-2 px-sm-3"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#adjustments-horizontal"></use></svg>Manage</button>
+        <nav class="nav nav-pills nav-fill flex-nowrap col-12 col-lg-auto order-3 order-lg-0 gap-1" aria-label="Main navigation" data-i18n-attrs="aria-label">
+          <button type="button" data-tab="overview" class="nav-link px-2 px-sm-3 active" aria-current="page"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#layout-dashboard"></use></svg><span data-i18n>Overview</span></button>
+          <button type="button" data-tab="cards" class="nav-link px-2 px-sm-3"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#activity"></use></svg><span data-i18n>Telemetry</span></button>
+          <button type="button" data-tab="server" class="nav-link px-2 px-sm-3"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#adjustments-horizontal"></use></svg><span data-i18n>Manage</span></button>
         </nav>
-        <button id="settings-button" type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#settings"></use></svg> Settings</button>
+        <button id="settings-button" type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#settings"></use></svg> <span data-i18n>Settings</span></button>
       </div>
     </header>
 
     <main id="main" class="container pt-4 pb-5" tabindex="-1">
       <div id="demo-banner" class="alert alert-primary py-2 d-flex align-items-center justify-content-between gap-2" hidden>
-        <span>Demo data</span><button id="demo-exit" class="btn btn-link p-0" type="button">Sign in</button>
+        <span data-i18n>Demo data</span><button id="demo-exit" class="btn btn-link p-0" type="button" data-i18n>Sign in</button>
       </div>
       <div id="network-banner" class="alert alert-warning" role="status" hidden></div>
 
       <header class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
         <div>
-          <h1 id="page-title" class="display-6 fw-bold mb-2" tabindex="-1">Overview</h1>
+          <h1 id="page-title" class="display-6 fw-bold mb-2" tabindex="-1" data-i18n>Overview</h1>
           <div class="d-flex flex-wrap align-items-center gap-2 small">
-            <span class="badge rounded-pill d-inline-flex align-items-center gap-1 text-bg-secondary" id="connection-pill"><span id="connection-label">No vehicle paired</span></span>
+            <span class="badge rounded-pill d-inline-flex align-items-center gap-1 text-bg-secondary" id="connection-pill"><span id="connection-label" data-i18n>No vehicle paired</span></span>
             <span id="freshness-label" class="text-body-secondary">Waiting for telemetry</span>
-            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle" id="ev-view-badge" hidden>EV view</span>
+            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle" id="ev-view-badge" hidden data-i18n>EV view</span>
           </div>
         </div>
         <div class="d-flex align-items-center gap-2">
           <div class="vehicle-selector d-flex flex-column">
-            <button id="vehicle-select" type="button" class="btn btn-outline-secondary d-flex align-items-center gap-2 text-start" aria-haspopup="dialog" aria-label="Select vehicle" aria-describedby="vehicle-select-name" disabled>
+            <button id="vehicle-select" type="button" class="btn btn-outline-secondary d-flex align-items-center gap-2 text-start" aria-haspopup="dialog" aria-label="Select vehicle" aria-describedby="vehicle-select-name" disabled data-i18n-attrs="aria-label">
               <img id="vehicle-select-image" class="vehicle-thumbnail" alt="" hidden>
               <span id="vehicle-color-swatch" class="vehicle-swatch rounded-circle border flex-shrink-0" aria-hidden="true" hidden></span>
               <span id="vehicle-select-name" class="text-truncate">No vehicle</span>
@@ -97,22 +105,22 @@
             </button>
             <small id="vehicle-model-label" class="text-body-secondary mt-1" hidden></small>
           </div>
-          <button id="refresh-button" type="button" class="btn btn-outline-secondary text-nowrap align-self-start" aria-label="Refresh vehicle status"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#refresh"></use></svg><span class="d-none d-sm-inline ms-1">Refresh</span></button>
+          <button id="refresh-button" type="button" class="btn btn-outline-secondary text-nowrap align-self-start" aria-label="Refresh vehicle status" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#refresh"></use></svg><span class="d-none d-sm-inline ms-1" data-i18n>Refresh</span></button>
         </div>
       </header>
 
       <section id="empty-state" class="card" hidden>
         <div class="card-body p-4 p-sm-5 text-center">
-          <svg class="icon fs-2 text-primary mb-3" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#car"></use></svg>
-          <h2 class="h4">No vehicle paired</h2>
-          <p class="text-body-secondary">Start pairing on your head unit to see its telemetry here.</p>
-          <button id="empty-pair" class="btn btn-primary" type="button">Pair a head unit</button>
+          <svg class="icon fs-2 text-primary mb-3" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#car"></use></svg>
+          <h2 class="h4" data-i18n>No vehicle paired</h2>
+          <p class="text-body-secondary" data-i18n>Start pairing on your head unit to see its telemetry here.</p>
+          <button id="empty-pair" class="btn btn-primary" type="button" data-i18n>Pair a head unit</button>
         </div>
       </section>
       <section id="telemetry-waiting" class="card" hidden>
         <div class="card-body p-4 p-sm-5 text-center">
-          <h2 class="h4">Waiting for telemetry</h2>
-          <p class="text-body-secondary mb-0">Readings appear after the head unit sends its first snapshot.</p>
+          <h2 class="h4" data-i18n>Waiting for telemetry</h2>
+          <p class="text-body-secondary mb-0" data-i18n>Readings appear after the head unit sends its first snapshot.</p>
         </div>
       </section>
 
@@ -121,12 +129,12 @@
           <div class="col-lg-7">
             <section class="card h-100" aria-labelledby="energy-title">
               <div class="card-body p-4">
-                <h2 class="h5 mb-4" id="energy-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#battery-charging"></use></svg>Battery &amp; range</h2>
+                <h2 class="h5 mb-4" id="energy-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#battery-charging"></use></svg><span data-i18n>Battery &amp; range</span></h2>
                 <dl class="row gx-3 gy-3 mb-2">
-                  <div class="col-6"><dt class="small text-body-secondary fw-normal">Battery level</dt><dd class="display-6 fw-semibold text-success-emphasis mb-0" id="battery-level">—</dd></div>
-                  <div class="col-6 ps-3 border-start"><dt class="small text-body-secondary fw-normal">Electric range</dt><dd class="display-6 fw-semibold mb-0" id="range-value">—</dd></div>
+                  <div class="col-6"><dt class="small text-body-secondary fw-normal" data-i18n>Battery level</dt><dd class="display-6 fw-semibold text-success-emphasis mb-0" id="battery-level">—</dd></div>
+                  <div class="col-6 ps-3 border-start"><dt class="small text-body-secondary fw-normal" data-i18n>Electric range</dt><dd class="display-6 fw-semibold mb-0" id="range-value">—</dd></div>
                 </dl>
-                <meter id="overview-charge-meter" class="w-100 mb-3 text-success" min="0" max="100" aria-label="Battery level"></meter>
+                <meter id="overview-charge-meter" class="w-100 mb-3 text-success" min="0" max="100" aria-label="Battery level" data-i18n-attrs="aria-label"></meter>
                 <dl id="energy-details" class="list-group list-group-flush mb-0"></dl>
               </div>
             </section>
@@ -134,9 +142,9 @@
           <div class="col-lg-5">
             <section class="card h-100" aria-labelledby="summaries-title">
               <div class="card-body p-4">
-                <h2 class="h5 mb-3" id="summaries-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#car"></use></svg>Vehicle status</h2>
+                <h2 class="h5 mb-3" id="summaries-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#car"></use></svg><span data-i18n>Vehicle status</span></h2>
                 <dl class="list-group list-group-flush mb-0" id="summaries"></dl>
-                <p id="summaries-empty" class="small text-body-secondary mb-0" hidden>No vehicle status readings reported.</p>
+                <p id="summaries-empty" class="small text-body-secondary mb-0" hidden data-i18n>No vehicle status readings reported.</p>
               </div>
             </section>
           </div>
@@ -145,91 +153,98 @@
         <section class="card mb-4" aria-labelledby="trends-title">
           <div class="card-body p-4">
             <div class="d-flex align-items-baseline justify-content-between flex-wrap gap-2 mb-3">
-              <h2 class="h5 mb-0" id="trends-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#chart-line"></use></svg>Trends</h2>
-              <span class="small text-body-secondary" id="trends-period">Current session</span>
+              <h2 class="h5 mb-0" id="trends-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#chart-line"></use></svg><span data-i18n>Trends</span></h2>
+              <span class="small text-body-secondary" id="trends-period" data-i18n>Current session</span>
             </div>
             <div id="trends" class="row row-cols-1 row-cols-md-3 g-3"></div>
-            <p id="trends-empty" class="small text-body-secondary mb-0" hidden>Waiting for telemetry to chart.</p>
+            <p id="trends-empty" class="small text-body-secondary mb-0" hidden data-i18n>Waiting for telemetry to chart.</p>
           </div>
         </section>
 
-        <section class="card" aria-labelledby="location-title">
-          <div class="card-body p-4">
-            <h2 class="h5 mb-3" id="location-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#map-pin"></use></svg>Vehicle location</h2>
-            <div id="location-map" class="location-map border rounded" role="region" aria-label="Map of vehicle location" hidden></div>
-            <p id="location-map-error" class="small text-body-secondary mt-2 mb-0" hidden>Map tiles are unavailable.</p>
-            <p id="location-unavailable" class="small text-body-secondary mb-0"></p>
-            <div id="location-reading" class="small text-body-secondary mt-2" hidden>
-              <div class="d-flex flex-wrap align-items-center column-gap-3 row-gap-2">
-                <span id="location-status"></span>
-                <span class="d-inline-flex align-items-center gap-2">
-                  <span id="location-coordinates" class="font-monospace text-body" aria-label="Coordinates"></span>
-                  <button id="location-copy" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Copy coordinates">Copy</button>
-                </span>
-                <span id="location-accuracy"></span>
-                <time id="location-observed"></time>
-                <button id="location-center" class="btn btn-link btn-sm p-0" type="button">Center on vehicle</button>
+        <section class="card location-card" aria-labelledby="location-title">
+          <header class="location-heading">
+            <span class="location-heading-icon text-primary-emphasis" aria-hidden="true"><svg class="icon"><use href="/app-assets/v14/vendor/tabler-icons.svg#map-pin"></use></svg></span>
+            <h2 class="h5 mb-0" id="location-title" data-i18n>Vehicle location</h2>
+          </header>
+          <div class="location-grid">
+            <div class="location-map-panel">
+              <div class="location-map-stage">
+                <div id="location-map" class="location-map" role="region" aria-label="Map of vehicle location" data-i18n-attrs="aria-label" hidden></div>
+                <button id="location-center" class="btn btn-light btn-sm location-center" type="button" hidden data-i18n>Center on vehicle</button>
+              </div>
+              <p id="location-map-error" class="location-message small text-body-secondary" hidden data-i18n>Map tiles are unavailable.</p>
+              <p id="location-unavailable" class="location-message small text-body-secondary"></p>
+              <div id="location-reading" class="location-readout small" hidden>
+                <div class="location-fix-coordinates">
+                  <span id="location-coordinates" class="font-monospace fw-semibold" aria-label="Coordinates" data-i18n-attrs="aria-label"></span>
+                  <button id="location-copy" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Copy coordinates" data-i18n data-i18n-attrs="aria-label">Copy</button>
+                </div>
+                <div class="location-fix-meta text-body-secondary">
+                  <span id="location-status" class="location-status"></span>
+                  <span id="location-accuracy"></span>
+                  <time id="location-observed"></time>
+                </div>
               </div>
             </div>
-            <section id="location-hotspots" class="border-top pt-3 mt-3" aria-labelledby="location-hotspots-title" hidden>
-              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <h3 id="location-hotspots-title" class="h6 mb-0">Hot spots</h3>
-                <label for="location-hotspots-days" class="visually-hidden">Hot spot period</label>
-                <select id="location-hotspots-days" class="form-select form-select-sm w-auto">
-                  <option value="1">Last 24 hours</option>
-                  <option value="7" selected>Last 7 days</option>
-                  <option value="30">Last 30 days</option>
-                </select>
-              </div>
-              <p id="location-hotspots-status" class="small text-body-secondary mb-2" role="status"></p>
-              <div id="location-hotspots-list" class="d-flex flex-wrap gap-2"></div>
-            </section>
-            <section id="gps-history" class="border-top mt-4 pt-3" aria-labelledby="gps-history-title" hidden>
-              <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-                <div>
-                  <h3 id="gps-history-title" class="h6 mb-1">GPS history</h3>
-                  <p id="gps-history-status" class="small text-body-secondary mb-0"></p>
+            <div id="location-sidebar" class="location-sidebar" hidden>
+              <section id="location-hotspots" class="location-hotspots" aria-labelledby="location-hotspots-title" hidden>
+                <div class="location-panel-heading">
+                  <h3 id="location-hotspots-title" class="h6 mb-0" data-i18n>Hot spots</h3>
+                  <label for="location-hotspots-days" class="visually-hidden" data-i18n>Hot spot period</label>
+                  <select id="location-hotspots-days" class="form-select form-select-sm w-auto">
+                    <option value="1" data-i18n>Last 24 hours</option>
+                    <option value="7" selected data-i18n>Last 7 days</option>
+                    <option value="30" data-i18n>Last 30 days</option>
+                  </select>
                 </div>
-                <div class="d-flex flex-wrap gap-2">
-                  <button id="gps-replay-toggle" class="btn btn-primary" type="button" aria-controls="gps-replay" aria-expanded="false" hidden>Replay history</button>
-                  <button id="gps-history-toggle" class="btn btn-outline-secondary" type="button" aria-haspopup="dialog">Enable GPS history</button>
+                <p id="location-hotspots-status" class="small text-body-secondary mb-0" role="status"></p>
+                <div id="location-hotspots-list" class="location-hotspot-list"></div>
+              </section>
+              <section id="gps-history" class="location-history" aria-labelledby="gps-history-title">
+                <div class="location-panel-heading">
+                  <h3 id="gps-history-title" class="h6 mb-0" data-i18n>GPS history</h3>
+                  <button id="gps-history-toggle" class="btn btn-outline-secondary btn-sm" type="button" aria-haspopup="dialog" data-i18n>Enable GPS history</button>
                 </div>
-              </div>
-              <div id="gps-replay" class="mt-3" hidden>
-                <form id="gps-replay-form" class="d-flex flex-wrap align-items-end gap-2 mb-2">
-                  <div><label class="form-label small mb-1" for="gps-replay-day">Date</label><input id="gps-replay-day" class="form-control" type="date" required></div>
-                  <button class="btn btn-outline-secondary" type="submit">Load positions</button>
+                <form id="gps-replay-form" class="location-date-range" hidden>
+                  <div><label class="form-label small mb-1" for="gps-replay-start" data-i18n>Start date</label><input id="gps-replay-start" class="form-control" type="date" required></div>
+                  <div><label class="form-label small mb-1" for="gps-replay-end" data-i18n>End date</label><input id="gps-replay-end" class="form-control" type="date" required></div>
+                  <button class="btn btn-primary" type="submit" data-i18n>Replay history</button>
                 </form>
-                <p id="gps-replay-status" class="small text-body-secondary mb-2" role="status"></p>
-                <div id="gps-replay-readings" hidden>
-                  <canvas id="gps-replay-track" class="gps-replay-track border rounded bg-body-tertiary" role="img" aria-label="Recorded GPS track"></canvas>
-                  <div class="d-flex align-items-center flex-wrap gap-3 mt-3">
-                    <button id="gps-replay-play" class="btn btn-outline-primary" type="button">Play</button>
-                    <label class="visually-hidden" for="gps-replay-position">Position in GPS history</label>
-                    <input id="gps-replay-position" class="form-range flex-fill w-auto" type="range" min="0" max="0" value="0">
-                    <time id="gps-replay-time" class="small text-body-secondary"></time>
-                  </div>
-                  <div class="d-flex justify-content-between flex-wrap gap-2 small mt-1">
-                    <span id="gps-replay-point" class="text-body-secondary"></span>
-                    <a id="gps-replay-map" target="_blank" rel="noopener noreferrer" hidden>Open point in OpenStreetMap</a>
-                  </div>
-                </div>
+              </section>
+            </div>
+          </div>
+          <div id="gps-replay" class="location-replay" hidden>
+            <div class="location-replay-summary">
+              <p id="gps-replay-status" class="small text-body-secondary mb-0" role="status"></p>
+              <button id="gps-replay-close" class="btn btn-link btn-sm p-0" type="button" data-i18n>Close replay</button>
+            </div>
+            <div id="gps-replay-readings" hidden>
+              <canvas id="gps-replay-track" class="gps-replay-track" role="img" aria-label="Recorded GPS track" data-i18n-attrs="aria-label"></canvas>
+              <div class="location-replay-controls">
+                <button id="gps-replay-play" class="btn btn-outline-primary btn-sm" type="button" data-i18n>Play</button>
+                <label class="visually-hidden" for="gps-replay-position" data-i18n>Position in GPS history</label>
+                <input id="gps-replay-position" class="form-range mb-0" type="range" min="0" max="0" value="0">
+                <time id="gps-replay-time" class="small text-body-secondary"></time>
               </div>
-            </section>
+              <div class="location-replay-fix small">
+                <span id="gps-replay-point" class="font-monospace text-body-secondary"></span>
+                <a id="gps-replay-map" target="_blank" rel="noopener noreferrer" hidden data-i18n>Open point in OpenStreetMap</a>
+              </div>
+            </div>
           </div>
         </section>
       </div>
 
       <div id="cards-view" data-view="cards" hidden>
         <div class="d-flex align-items-center gap-2 mb-3">
-          <label for="telemetry-view" class="form-label mb-0">Display</label>
-          <select class="form-select form-select-sm w-auto" id="telemetry-view"><option value="auto">Automatic</option><option value="ev">EV view</option><option value="full">Full telemetry</option></select>
+          <label for="telemetry-view" class="form-label mb-0" data-i18n>Display</label>
+          <select class="form-select form-select-sm w-auto" id="telemetry-view"><option value="auto" data-i18n>Automatic</option><option value="ev" data-i18n>EV view</option><option value="full" data-i18n>Full telemetry</option></select>
         </div>
         <div class="row g-4 align-items-start">
           <div class="col-lg-6 vstack gap-4">
             <section class="card" aria-labelledby="battery-title">
               <div class="card-body p-4">
-                <h2 id="battery-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#battery-charging"></use></svg>Battery &amp; charging</h2>
+                <h2 id="battery-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#battery-charging"></use></svg><span data-i18n>Battery &amp; charging</span></h2>
                 <dl id="battery-heroes" class="d-flex flex-wrap gap-4 mb-3"></dl>
                 <div id="battery-bars"></div><dl class="list-group list-group-flush mb-0" id="battery-metrics"></dl>
               </div>
@@ -237,15 +252,15 @@
             <section class="card" aria-labelledby="climate-title">
               <div class="card-body p-4">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                  <h2 id="climate-title" class="h5 mb-0"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#temperature"></use></svg>Climate</h2>
-                  <button id="climate-power" type="button" class="btn btn-outline-primary" aria-label="Turn climate on" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#power"></use></svg></button>
+                  <h2 id="climate-title" class="h5 mb-0"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#temperature"></use></svg><span data-i18n>Climate</span></h2>
+                  <button id="climate-power" type="button" class="btn btn-outline-primary" aria-label="Turn climate on" aria-pressed="false" disabled data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#power"></use></svg></button>
                 </div>
                 <div id="climate-target" class="bg-body-tertiary border rounded p-3 text-center d-flex justify-content-center gap-3 align-items-center mb-3" hidden>
-                  <button id="temp-minus" type="button" class="btn btn-outline-secondary" aria-label="Decrease driver temperature" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#minus"></use></svg></button>
-                  <div><label class="small text-body-secondary d-block" for="target-temperature">Driver target</label><output id="target-temperature" class="fs-4 fw-semibold">—</output></div>
-                  <button id="temp-plus" type="button" class="btn btn-outline-secondary" aria-label="Increase driver temperature" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#plus"></use></svg></button>
+                  <button id="temp-minus" type="button" class="btn btn-outline-secondary" aria-label="Decrease driver temperature" disabled data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#minus"></use></svg></button>
+                  <div><label class="small text-body-secondary d-block" for="target-temperature" data-i18n>Driver target</label><output id="target-temperature" class="fs-4 fw-semibold">—</output></div>
+                  <button id="temp-plus" type="button" class="btn btn-outline-secondary" aria-label="Increase driver temperature" disabled data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#plus"></use></svg></button>
                 </div>
-                <div id="climate-actions" class="d-flex flex-wrap gap-2 mb-2" hidden><button id="auto-button" class="btn btn-outline-secondary" type="button" aria-pressed="false" disabled>Auto climate</button><button id="temperature-apply" class="btn btn-primary" type="button" disabled>Set temperature</button></div>
+                <div id="climate-actions" class="d-flex flex-wrap gap-2 mb-2" hidden><button id="auto-button" class="btn btn-outline-secondary" type="button" aria-pressed="false" disabled data-i18n>Auto climate</button><button id="temperature-apply" class="btn btn-primary" type="button" disabled data-i18n>Set temperature</button></div>
                 <p id="control-reason" class="small text-body-secondary mb-2"></p><p id="command-status" class="small text-primary-emphasis mb-2" role="status"></p>
                 <dl class="list-group list-group-flush mb-0" id="climate-metrics"></dl>
               </div>
@@ -254,20 +269,20 @@
           <div class="col-lg-6 vstack gap-4">
             <section class="card" aria-labelledby="powertrain-title">
               <div class="card-body p-4">
-                <h2 id="powertrain-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#bolt"></use></svg>Driving &amp; powertrain</h2>
+                <h2 id="powertrain-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#bolt"></use></svg><span data-i18n>Driving &amp; powertrain</span></h2>
                 <dl id="powertrain-heroes" class="d-flex flex-wrap gap-4 mb-3"></dl><div id="pedal-bars"></div>
-                <dl class="list-group list-group-flush mb-0" id="powertrain-metrics"></dl><p id="powertrain-empty" class="small text-body-secondary mb-0" hidden>No driving readings reported.</p>
+                <dl class="list-group list-group-flush mb-0" id="powertrain-metrics"></dl><p id="powertrain-empty" class="small text-body-secondary mb-0" hidden data-i18n>No driving readings reported.</p>
               </div>
             </section>
             <section class="card" id="body-panel" aria-labelledby="body-title" hidden>
               <div class="card-body p-4">
-                <h2 id="body-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#shield"></use></svg>Body &amp; safety</h2>
+                <h2 id="body-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#shield"></use></svg><span data-i18n>Body &amp; safety</span></h2>
                 <div id="tyre-grid" class="row row-cols-2 g-2 mb-3"></div><dl class="list-group list-group-flush mb-0" id="body-metrics"></dl>
-                <details id="radar-details" class="mt-3" hidden><summary class="fw-semibold">Parking radar sensors</summary><dl class="list-group list-group-flush mt-2 mb-0" id="radar-metrics"></dl></details>
+                <details id="radar-details" class="mt-3" hidden><summary class="fw-semibold" data-i18n>Parking radar sensors</summary><dl class="list-group list-group-flush mt-2 mb-0" id="radar-metrics"></dl></details>
               </div>
             </section>
             <section class="card" id="other-panel" aria-labelledby="other-title" hidden>
-              <div class="card-body p-4"><h2 id="other-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#route"></use></svg>Trip &amp; environment</h2><dl class="list-group list-group-flush mb-0" id="other-metrics"></dl></div>
+              <div class="card-body p-4"><h2 id="other-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#route"></use></svg><span data-i18n>Trip &amp; environment</span></h2><dl class="list-group list-group-flush mb-0" id="other-metrics"></dl></div>
             </section>
           </div>
         </div>
@@ -279,48 +294,48 @@
             <section id="vehicle-profile-panel" class="card" aria-labelledby="vehicle-profile-heading" hidden>
               <div class="card-body p-4">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                  <h2 id="vehicle-profile-heading" class="h5 mb-0">Vehicle profile</h2>
-                  <button id="vehicle-profile-edit" class="btn btn-outline-primary" type="button" disabled><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#pencil"></use></svg>Edit profile</button>
+                  <h2 id="vehicle-profile-heading" class="h5 mb-0" data-i18n>Vehicle profile</h2>
+                  <button id="vehicle-profile-edit" class="btn btn-outline-primary" type="button" disabled><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#pencil"></use></svg><span data-i18n>Edit profile</span></button>
                 </div>
                 <img id="paired-vehicle-image" class="vehicle-preview mx-auto mb-2" alt="" hidden>
                 <dl class="list-group list-group-flush mb-0">
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Name</dt><dd class="mb-0 fw-semibold text-end text-break" id="paired-name">—</dd></div>
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Make and model</dt><dd class="mb-0 fw-semibold text-end" id="paired-model">—</dd></div>
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Model year</dt><dd class="mb-0 fw-semibold text-end" id="paired-year">—</dd></div>
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Color</dt><dd class="d-flex align-items-center gap-2 mb-0 fw-semibold text-end"><span id="paired-color-swatch" class="vehicle-swatch rounded-circle border flex-shrink-0" aria-hidden="true" hidden></span><span id="paired-color">—</span></dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Name</dt><dd class="mb-0 fw-semibold text-end text-break" id="paired-name">—</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Make and model</dt><dd class="mb-0 fw-semibold text-end" id="paired-model">—</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Model year</dt><dd class="mb-0 fw-semibold text-end" id="paired-year">—</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Color</dt><dd class="d-flex align-items-center gap-2 mb-0 fw-semibold text-end"><span id="paired-color-swatch" class="vehicle-swatch rounded-circle border flex-shrink-0" aria-hidden="true" hidden></span><span id="paired-color">—</span></dd></div>
                 </dl>
               </div>
             </section>
             <section id="paired-panel" class="card" aria-labelledby="sharing-title" hidden>
               <div class="card-body p-4">
-                <h2 id="sharing-title" class="h5 mb-3">Data sharing</h2>
-                <p class="text-body-secondary small">The server retains the latest snapshot. Extended sharing also requires consent on the head unit.</p>
+                <h2 id="sharing-title" class="h5 mb-3" data-i18n>Data sharing</h2>
+                <p class="text-body-secondary small" data-i18n>The server retains the latest snapshot. Extended sharing also requires consent on the head unit.</p>
                 <dl class="list-group list-group-flush mb-3">
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Remote climate</dt><dd class="mb-0 fw-semibold text-end" id="remote-access">Unknown</dd></div>
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Extended telemetry</dt><dd class="mb-0 fw-semibold text-end" id="sharing-status">Unknown</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Remote climate</dt><dd class="mb-0 fw-semibold text-end" id="remote-access" data-i18n>Unknown</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Extended telemetry</dt><dd class="mb-0 fw-semibold text-end" id="sharing-status" data-i18n>Unknown</dd></div>
                 </dl>
-                <button id="sharing-button" class="btn btn-outline-secondary" type="button" disabled>Change extended sharing</button>
+                <button id="sharing-button" class="btn btn-outline-secondary" type="button" disabled data-i18n>Change extended sharing</button>
                 <hr class="my-4">
-                <button id="unpair-button" class="btn btn-outline-danger" type="button" disabled>Remove vehicle</button>
+                <button id="unpair-button" class="btn btn-outline-danger" type="button" disabled data-i18n>Remove vehicle</button>
               </div>
             </section>
           </div>
           <div class="col-lg-5 vstack gap-4">
             <section class="card" aria-labelledby="pairing-title">
               <div class="card-body p-4">
-                <h2 id="pairing-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#qrcode"></use></svg>Head unit pairing</h2>
-                <p class="text-body-secondary" id="pairing-summary">No vehicle paired. Start pairing on your head unit, then claim its code here.</p>
-                <button id="pair-open" class="btn btn-primary" type="button">Pair a head unit</button>
+                <h2 id="pairing-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#qrcode"></use></svg><span data-i18n>Head unit pairing</span></h2>
+                <p class="text-body-secondary" id="pairing-summary" data-i18n>No vehicle paired. Start pairing on your head unit, then claim its code here.</p>
+                <button id="pair-open" class="btn btn-primary" type="button" data-i18n>Pair a head unit</button>
               </div>
             </section>
             <section class="card" aria-labelledby="server-title">
               <div class="card-body p-4">
-                <h2 id="server-title" class="h5 mb-3">Server connection</h2>
+                <h2 id="server-title" class="h5 mb-3" data-i18n>Server connection</h2>
                 <dl class="list-group list-group-flush mb-0">
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Server address</dt><dd class="mb-0 fw-semibold text-end text-break" id="server-origin">—</dd></div>
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Transport</dt><dd class="mb-0 fw-semibold text-end" id="server-transport">—</dd></div>
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Telemetry source</dt><dd class="mb-0 fw-semibold text-end" id="source-label">Source unknown</dd></div>
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Account</dt><dd class="mb-0 fw-semibold text-end text-break" id="account-email">—</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Server address</dt><dd class="mb-0 fw-semibold text-end text-break" id="server-origin">—</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Transport</dt><dd class="mb-0 fw-semibold text-end" id="server-transport">—</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Telemetry source</dt><dd class="mb-0 fw-semibold text-end" id="source-label" data-i18n>Source unknown</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary" data-i18n>Account</dt><dd class="mb-0 fw-semibold text-end text-break" id="account-email">—</dd></div>
                 </dl>
               </div>
             </section>
@@ -339,109 +354,117 @@
       <p id="gps-history-dialog-status" class="small text-danger mb-0" role="status"></p>
     </div>
     <footer class="modal-footer gap-2">
-      <button class="btn btn-outline-secondary dialog-close" type="button">Cancel</button>
+      <button class="btn btn-outline-secondary dialog-close" type="button" data-i18n>Cancel</button>
       <button id="gps-history-apply" class="btn btn-primary" type="button"></button>
     </footer>
   </dialog>
 
   <dialog id="settings-dialog" aria-labelledby="settings-title" class="p-0 bg-body text-body border rounded-3 shadow">
     <header class="modal-header gap-3">
-      <h2 id="settings-title" class="h5 mb-0">Settings</h2>
-      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
+      <h2 id="settings-title" class="h5 mb-0" data-i18n>Settings</h2>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close settings" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#x"></use></svg></button>
     </header>
     <div class="modal-body vstack gap-3">
-      <div><label class="form-label" for="settings-theme">Appearance</label><select class="form-select" id="settings-theme" data-theme-select><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-      <div><label class="form-label" for="refresh-interval">Refresh interval</label><select class="form-select" id="refresh-interval"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select></div>
+      <div><label class="form-label" for="settings-theme" data-i18n>Appearance</label><select class="form-select" id="settings-theme" data-theme-select><option value="system" data-i18n>System</option><option value="light" data-i18n>Light</option><option value="dark" data-i18n>Dark</option></select></div>
+      <div>
+        <label class="form-label" for="settings-language" data-i18n>Language</label>
+        <select class="form-select" id="settings-language" data-language-select>
+          <option value="system" data-i18n>Browser default</option>
+          <option value="en" lang="en">English</option>
+          <option value="ru" lang="ru">Русский</option>
+        </select>
+      </div>
+      <div><label class="form-label" for="refresh-interval" data-i18n>Refresh interval</label><select class="form-select" id="refresh-interval"><option value="5" data-i18n>5 seconds</option><option value="10" data-i18n>10 seconds</option><option value="15" data-i18n>15 seconds</option></select></div>
     </div>
     <footer class="modal-footer gap-2">
-      <button class="btn btn-outline-secondary install-trigger" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#download"></use></svg>Install DiCar</button>
-      <button id="logout-button" class="btn btn-outline-secondary" type="button">Sign out</button>
+      <button class="btn btn-outline-secondary install-trigger" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#download"></use></svg><span data-i18n>Install DiCar</span></button>
+      <button id="logout-button" class="btn btn-outline-secondary" type="button" data-i18n>Sign out</button>
     </footer>
   </dialog>
 
   <dialog id="vehicle-select-dialog" aria-labelledby="vehicle-select-title" class="p-0 bg-body text-body border rounded-3 shadow">
     <header class="modal-header gap-3">
-      <h2 id="vehicle-select-title" class="h5 mb-0">Select vehicle</h2>
-      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close vehicle selection"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
+      <h2 id="vehicle-select-title" class="h5 mb-0" data-i18n>Select vehicle</h2>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close vehicle selection" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#x"></use></svg></button>
     </header>
     <div class="modal-body"><div id="vehicle-select-options" class="list-group"></div></div>
   </dialog>
 
   <dialog id="vehicle-profile-dialog" aria-labelledby="vehicle-profile-title" class="p-0 bg-body text-body border rounded-3 shadow">
     <header class="modal-header gap-3">
-      <h2 id="vehicle-profile-title" class="h5 mb-0">Edit vehicle profile</h2>
-      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close vehicle profile"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
+      <h2 id="vehicle-profile-title" class="h5 mb-0" data-i18n>Edit vehicle profile</h2>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close vehicle profile" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#x"></use></svg></button>
     </header>
     <form id="vehicle-profile-form">
       <div class="modal-body vstack gap-3">
         <img id="vehicle-profile-preview" class="vehicle-preview mx-auto" alt="" hidden>
-        <div><label class="form-label" for="vehicle-name">Name</label><input id="vehicle-name" name="display_name" class="form-control" type="text" maxlength="80" required></div>
+        <div><label class="form-label" for="vehicle-name" data-i18n>Name</label><input id="vehicle-name" name="display_name" class="form-control" type="text" maxlength="80" required></div>
         <div>
-          <label class="form-label" for="vehicle-model">Make and model</label>
-          <select id="vehicle-model" name="model_id" class="form-select" aria-describedby="vehicle-model-status"><option value="">Unassigned</option></select>
+          <label class="form-label" for="vehicle-model" data-i18n>Make and model</label>
+          <select id="vehicle-model" name="model_id" class="form-select" aria-describedby="vehicle-model-status"><option value="" data-i18n>Unassigned</option></select>
           <p id="vehicle-model-status" class="form-text mb-0" role="status" hidden></p>
         </div>
-        <div><label class="form-label" for="vehicle-year">Model year</label><input id="vehicle-year" name="model_year" class="form-control" type="number" min="1900" max="2100" step="1" inputmode="numeric" placeholder="Unassigned"></div>
+        <div><label class="form-label" for="vehicle-year" data-i18n>Model year</label><input id="vehicle-year" name="model_year" class="form-control" type="number" min="1900" max="2100" step="1" inputmode="numeric" placeholder="Unassigned" data-i18n-attrs="placeholder"></div>
         <div id="vehicle-paint-controls" hidden>
-          <label class="form-label" for="vehicle-paint">Factory color</label>
+          <label class="form-label" for="vehicle-paint" data-i18n>Factory color</label>
           <div class="d-flex align-items-center gap-2">
             <select id="vehicle-paint" name="paint_id" class="form-select"></select>
             <span id="vehicle-paint-swatch" class="vehicle-swatch rounded-circle border flex-shrink-0" aria-hidden="true" hidden></span>
           </div>
         </div>
         <div id="vehicle-custom-color">
-          <label class="form-label" for="vehicle-color">Color</label>
+          <label class="form-label" for="vehicle-color" data-i18n>Color</label>
           <div class="d-flex gap-2">
             <input id="vehicle-color" name="color" class="form-control" type="text" pattern="#[0-9A-Fa-f]{6}" maxlength="7" placeholder="#2e6f95" autocomplete="off" spellcheck="false">
-            <input id="vehicle-color-picker" class="form-control form-control-color" type="color" value="#64748b" aria-label="Choose a vehicle color">
+            <input id="vehicle-color-picker" class="form-control form-control-color" type="color" value="#64748b" aria-label="Choose a vehicle color" data-i18n-attrs="aria-label">
           </div>
         </div>
         <p id="vehicle-profile-status" class="small text-danger mb-0" role="status"></p>
       </div>
-      <footer class="modal-footer gap-2"><button class="btn btn-outline-secondary dialog-close" type="button">Cancel</button><button id="vehicle-profile-save" class="btn btn-primary" type="submit">Save profile</button></footer>
+      <footer class="modal-footer gap-2"><button class="btn btn-outline-secondary dialog-close" type="button" data-i18n>Cancel</button><button id="vehicle-profile-save" class="btn btn-primary" type="submit" data-i18n>Save profile</button></footer>
     </form>
   </dialog>
 
   <dialog id="server-confirm" aria-labelledby="server-confirm-title" class="p-0 bg-body text-body border rounded-3 shadow">
     <header class="modal-header gap-3">
       <h2 id="server-confirm-title" class="h5 mb-0"></h2>
-      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Cancel change"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Cancel change" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#x"></use></svg></button>
     </header>
     <div class="modal-body"><p id="server-confirm-note" class="mb-0 text-body-secondary"></p><p id="server-confirm-status" class="small text-danger mt-2 mb-0" role="status"></p></div>
-    <footer class="modal-footer gap-2"><button class="btn btn-outline-secondary dialog-close" type="button">Cancel</button><button id="server-confirm-apply" class="btn btn-primary" type="button">Confirm</button></footer>
+    <footer class="modal-footer gap-2"><button class="btn btn-outline-secondary dialog-close" type="button" data-i18n>Cancel</button><button id="server-confirm-apply" class="btn btn-primary" type="button" data-i18n>Confirm</button></footer>
   </dialog>
 
   <dialog id="pair-dialog" aria-labelledby="pair-title" class="p-0 bg-body text-body border rounded-3 shadow">
     <header class="modal-header gap-3">
-      <h2 id="pair-title" class="h5 mb-0">Pair a head unit</h2>
-      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close pairing"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
+      <h2 id="pair-title" class="h5 mb-0" data-i18n>Pair a head unit</h2>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close pairing" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#x"></use></svg></button>
     </header>
     <div class="modal-body">
-      <p class="text-body-secondary mb-3">Open pairing on your head unit. Scan the QR code or use the pairing link it displays.</p>
+      <p class="text-body-secondary mb-3" data-i18n>Open pairing on your head unit. Scan the QR code or use the pairing link it displays.</p>
       <div class="d-flex flex-wrap gap-2 mb-3">
-        <button id="scan-button" class="btn btn-outline-secondary" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#qrcode"></use></svg>Scan with camera</button>
-        <button id="qr-upload-button" class="btn btn-outline-secondary" type="button">Upload image</button>
-        <button id="qr-paste-button" class="btn btn-outline-secondary" type="button">Paste image</button>
+        <button id="scan-button" class="btn btn-outline-secondary" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#qrcode"></use></svg><span data-i18n>Scan with camera</span></button>
+        <button id="qr-upload-button" class="btn btn-outline-secondary" type="button" data-i18n>Upload image</button>
+        <button id="qr-paste-button" class="btn btn-outline-secondary" type="button" data-i18n>Paste image</button>
       </div>
-      <input id="qr-image" class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-label="Choose a QR image">
+      <input id="qr-image" class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-label="Choose a QR image" data-i18n-attrs="aria-label">
       <video id="scanner" class="w-100 rounded" playsinline muted hidden></video>
-      <button id="scan-stop" class="btn btn-link px-0" type="button" hidden>Stop camera</button>
+      <button id="scan-stop" class="btn btn-link px-0" type="button" hidden data-i18n>Stop camera</button>
       <form id="pair-form">
-        <label class="form-label" for="pair-link">Pairing link or pasted QR image</label>
+        <label class="form-label" for="pair-link" data-i18n>Pairing link or pasted QR image</label>
         <textarea id="pair-link" class="form-control" rows="3" placeholder="dicar://pair?…" required autocomplete="off" spellcheck="false"></textarea>
-        <p class="form-text">The code expires after two minutes and must belong to this server.</p>
+        <p class="form-text" data-i18n>The code expires after two minutes and must belong to this server.</p>
         <p id="pair-status" role="status" class="small text-body-secondary mb-2"></p>
         <p id="pair-countdown" class="small text-body-secondary mb-2" hidden></p>
-        <button id="pair-submit" class="btn btn-primary w-100" type="submit">Connect head unit</button>
+        <button id="pair-submit" class="btn btn-primary w-100" type="submit" data-i18n>Connect head unit</button>
       </form>
     </div>
   </dialog>
 
   <dialog id="install-dialog" aria-labelledby="install-title" class="p-0 bg-body text-body border rounded-3 shadow">
-    <header class="modal-header gap-3"><h2 id="install-title" class="h5 mb-0">Install DiCar</h2><button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close installation instructions"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button></header>
+    <header class="modal-header gap-3"><h2 id="install-title" class="h5 mb-0" data-i18n>Install DiCar</h2><button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close installation instructions" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="/app-assets/v14/vendor/tabler-icons.svg#x"></use></svg></button></header>
     <div class="modal-body">
-      <p>On iPhone or iPad, open DiCar in Safari. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</p>
-      <p class="mb-0">On Android, use your browser’s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+      <p><span data-i18n>On iPhone or iPad, open DiCar in Safari. Tap</span> <strong data-i18n>Share</strong><span data-i18n>, then</span> <strong data-i18n>Add to Home Screen</strong>.</p>
+      <p class="mb-0"><span data-i18n>On Android, use your browser’s menu and choose</span> <strong data-i18n>Install app</strong> <span data-i18n>or</span> <strong data-i18n>Add to Home screen</strong>.</p>
     </div>
   </dialog>
   <div id="toast" class="alert alert-dark shadow position-fixed bottom-0 end-0 m-3 z-3" role="status" hidden></div>

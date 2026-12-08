@@ -1,4 +1,5 @@
-import { closures, doorPositions, number, radarPositions, radarStatus, wheelPositions } from "./model.js";
+import { t } from "./i18n.js";
+import { doorPositions, number, radarPositions, radarStatus, wheelPositions } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
@@ -18,11 +19,11 @@ export function telemetryValue(value, unit, digits = 1, signed = false) {
   if (value == null) return "—";
   const formatted = number(value, digits);
   if (formatted === "—") return formatted;
-  return [signed && value > 0 ? "+" + formatted : formatted, unit].filter(Boolean).join(" ");
+  return [signed && value > 0 ? "+" + formatted : formatted, unit && t(unit)].filter(Boolean).join(" ");
 }
 
 function binary(value, yes, no) {
-  return value == null ? "—" : value ? yes : no;
+  return value == null ? "—" : t(value ? yes : no);
 }
 
 function element(tag, value, className) {
@@ -34,9 +35,9 @@ function element(tag, value, className) {
 
 function rows(id, values) {
   const items = values.map(([label, value, quality, alert]) => {
-    const labelNode = element("dt", label, "text-body-secondary fw-normal");
+    const labelNode = element("dt", t(label), "text-body-secondary fw-normal");
     const valueNode = element("dd", value, "mb-0 text-end fw-semibold" + (alert ? " text-danger-emphasis" : ""));
-    if (quality) valueNode.append(element("small", quality, "d-block text-body-secondary fw-normal text-capitalize"));
+    if (quality) valueNode.append(element("small", t(quality), "d-block text-body-secondary fw-normal text-capitalize"));
     const row = element("div", null, "list-group-item px-0 d-flex justify-content-between gap-3");
     row.append(labelNode, valueNode);
     return row;
@@ -61,7 +62,7 @@ function observedRows(id, values) {
 function bar(label, value, color = "text-primary") {
   const block = element("div", null, "mb-3");
   const heading = element("div", null, "d-flex justify-content-between gap-2 small mb-1");
-  heading.append(element("span", label, "text-body-secondary"), element("strong", telemetryValue(value, "%")));
+  heading.append(element("span", t(label), "text-body-secondary"), element("strong", telemetryValue(value, "%")));
   block.append(heading);
   if (value != null) {
     const meter = element("meter", null, "w-100 " + color);
@@ -81,15 +82,11 @@ function renderEnergy(data, evOnly) {
   meter.value = data.soc_percent ?? 0;
   const fuels = [["fuel_range_km", "Fuel range", "km", 0], ["fuel_percent", "Fuel level", "%", 0]];
   observedRows("energy-details", measurements(data, [
-    ["charging_status", "Charging status", (value) => charges[value] ?? "—"],
+    ["charging_status", "Charging status", (value) => t(charges[value] ?? "—")],
     ["charge_connector_connected", "Charge connector", (value) => binary(value, "Connected", "Unplugged")],
     ["battery_power_kw", "Battery power", "kW", 1, true],
     ...(evOnly ? [] : fuels),
   ]));
-}
-
-function doorSummary(data) {
-  return closures(data.doors, doorPositions.map(([key]) => key), false);
 }
 
 function tyreStatus(pressures) {
@@ -101,10 +98,10 @@ function tyreStatus(pressures) {
 
 function renderSummaries(data) {
   const climate = binary(data.climate_on, data.climate_auto ? "Auto" : "On", "Off");
-  const doors = doorSummary(data);
+  const doors = doorPositions.filter(([key]) => data.doors?.[key] === true).length;
   const [tyres, tyreAlert] = tyreStatus(data.tire_pressure_kpa);
   const [radar, radarAlert] = radarStatus(data.radar);
-  const alerts = [["Tyres", tyres, null, tyreAlert], ["Doors", doors, null, doors.endsWith(" open")],
+  const alerts = [["Tyres", t(tyres), null, tyreAlert], ["Doors", t("{count} open", { count: doors }), null, doors > 0],
     ["Parking radar", radar, null, radarAlert]].filter(([, , , alert]) => alert);
   const observed = observedRows("summaries", [["Climate", climate], ...measurements(data, [
     ["inside_temp_c", "Cabin", "°C"], ["outside_temp_c", "Outside", "°C"],
@@ -154,10 +151,10 @@ function trend(history, key, label, unit, color) {
   const values = history.map((sample) => [sample.time, sample[key]]);
   const available = values.flatMap(([, value]) => value == null ? [] : [value]);
   const headline = element("figcaption", null, "d-flex justify-content-between flex-wrap gap-2 text-body-secondary small mb-2");
-  headline.append(element("span", label), element("strong", telemetryValue(values.at(-1)?.[1], unit, 1, key === "power_kw"), "text-body"));
+  headline.append(element("span", t(label)), element("strong", telemetryValue(values.at(-1)?.[1], unit, 1, key === "power_kw"), "text-body"));
   figure.append(headline);
   if (available.length < 2) {
-    figure.append(element("p", "Waiting for more observations", "text-body-secondary small mb-0"));
+    figure.append(element("p", t("Waiting for more observations"), "text-body-secondary small mb-0"));
     return column;
   }
   const includeZero = key === "power_kw";
@@ -166,7 +163,7 @@ function trend(history, key, label, unit, color) {
   const lower = min === max ? min - 1 : min;
   figure.append(plot(values, lower, max, history[0].time, history.at(-1).time));
   if (min !== max) {
-    const bounds = element("p", telemetryValue(min, unit) + " to " + telemetryValue(max, unit),
+    const bounds = element("p", t("{min} to {max}", { min: telemetryValue(min, unit), max: telemetryValue(max, unit) }),
       "small text-body-secondary mt-2 mb-0");
     figure.append(bounds);
   }
@@ -198,7 +195,7 @@ export function renderOverview(data, history, evOnly) {
 function heroes(id, items) {
   const blocks = items.map(([label, value, unit, digits, signed]) => {
     const block = element("div");
-    block.append(element("dt", label, "small text-body-secondary fw-normal"),
+    block.append(element("dt", t(label), "small text-body-secondary fw-normal"),
       element("dd", telemetryValue(value, unit, digits, signed), "fs-3 fw-semibold mb-0"));
     return block;
   });
@@ -213,16 +210,16 @@ function renderPowertrain(data, evOnly) {
   const pedals = [["Accelerator", data.accelerator_percent], ["Brake", data.brake_percent]];
   $("pedal-bars").replaceChildren(...pedals.filter(([, value]) => value != null).map(([label, value]) => bar(label, value)));
   const engine = [
-    ["work_mode", "Work mode", (value) => workModes[value] ?? "—"],
+    ["work_mode", "Work mode", (value) => t(workModes[value] ?? "—")],
     ["motor_rpm_front", "Front motor RPM", "rpm", 0], ["motor_rpm_rear", "Rear motor RPM", "rpm", 0],
     ["engine_rpm", "Engine RPM", "rpm", 0], ["engine_power_kw", "Engine power", "kW", 1, true],
   ];
   const metrics = measurements(data, [
-    ["drive_mode", "Drive mode", (value) => driveModes[value] ?? "—"],
+    ["drive_mode", "Drive mode", (value) => t(driveModes[value] ?? "—")],
     ["motor_power_kw", "Motor power", "kW", 1, true], ...(evOnly ? [] : engine),
   ]);
   const power = data.power_kw;
-  const flow = power == null ? "—" : power < 0 ? "Regeneration" : power > 0 ? "Drive" : "No drive power";
+  const flow = power == null ? "—" : t(power < 0 ? "Regeneration" : power > 0 ? "Drive" : "No drive power");
   const observed = observedRows("powertrain-metrics", [["Gear", data.gear ?? "—"], ["Energy flow", flow], ...metrics]);
   $("powertrain-empty").hidden = observed || data.speed_kmh != null;
 }
@@ -237,7 +234,7 @@ function renderBattery(data, evOnly) {
   const fuel = [["instant_fuel_l_per_100km", "Fuel consumption", "L/100 km"],
     ["trip_fuel_l_per_100km", "Trip fuel consumption", "L/100 km"]];
   observedRows("battery-metrics", measurements(data, [
-    ["charging_status", "Charging", (value) => charges[value] ?? "—"],
+    ["charging_status", "Charging", (value) => t(charges[value] ?? "—")],
     ["charge_connector_connected", "Charge connector", (value) => binary(value, "Connected", "Unplugged")],
     ["battery_power_kw", "Battery power", "kW", 1, true], ["battery_current_a", "Battery current", "A", 1, true],
     ["battery_voltage_v", "Pack voltage", "V"], ["voltage_12v", "12 V battery", "V"],
@@ -255,8 +252,8 @@ function renderClimateReadings(data) {
     ["climate_on", "Climate", (value) => binary(value, "On", "Off")],
     ["climate_auto", "Automatic climate", (value) => binary(value, "On", "Off")],
     ["fan_level", "Fan level", null, 0],
-    ["wind_mode", "Airflow", (value) => airflow[value] ?? "—"],
-    ["cycle_mode", "Circulation", (value) => circulation[value] ?? "—"],
+    ["wind_mode", "Airflow", (value) => t(airflow[value] ?? "—")],
+    ["cycle_mode", "Circulation", (value) => t(circulation[value] ?? "—")],
     ["driver_heat_level", "Driver seat heating", null, 0], ["passenger_heat_level", "Passenger seat heating", null, 0],
     ["driver_vent_level", "Driver seat ventilation", null, 0], ["passenger_vent_level", "Passenger seat ventilation", null, 0],
   ]));
@@ -267,7 +264,7 @@ function renderTyres(data) {
   const wheels = reported.map(([key, label]) => {
     const column = element("div", null, "col");
     const block = element("div", null, "d-flex flex-column gap-1 bg-body-tertiary border rounded p-2");
-    block.append(element("span", label, "small text-body-secondary"), element("strong", telemetryValue(data.tire_pressure_kpa?.[key], "kPa", 0)),
+    block.append(element("span", t(label), "small text-body-secondary"), element("strong", telemetryValue(data.tire_pressure_kpa?.[key], "kPa", 0)),
       element("span", telemetryValue(data.tire_temp_c?.[key], "°C"), "small text-body-secondary"));
     column.append(block);
     return column;
@@ -299,9 +296,9 @@ function renderBody(data) {
   const [summary, alert] = radarStatus(data.radar);
   const radar = radarPositions.map(([key, name]) => {
     const level = data.radar?.[key];
-    return [name, level === 14 ? "Clear" : telemetryValue(level, null, 0), null, level != null && level <= 2];
+    return [name, level === 14 ? t("Clear") : telemetryValue(level, null, 0), null, level != null && level <= 2];
   });
-  const hasRadar = observedRows("radar-metrics", [["Parking radar", summary, null, alert], ...radar]);
+  const hasRadar = observedRows("radar-metrics", [["Parking radar", summary === "Unavailable" ? summary : t(summary), null, alert], ...radar]);
   $("radar-details").hidden = !hasRadar;
   $("body-panel").hidden = !(hasBody || hasTyres || hasRadar);
 }

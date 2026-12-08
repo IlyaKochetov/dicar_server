@@ -1,14 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { drawRoute, gpsDayRange, projectRoute, todayForDateInput } from "../../src/dicar_server/web/gps-route.js";
+import { drawRoute, gpsDateWindows, projectRoute, todayForDateInput } from "../../src/dicar_server/web/gps-route.js";
 
-test("the date picker queries one local calendar day", () => {
+test("the date pickers include both local calendar dates", () => {
   const date = new Date(2026, 11, 8, 23, 55);
   assert.equal(todayForDateInput(date), "2026-12-08");
-  assert.deepEqual(gpsDayRange("2026-12-08"), {
+  assert.deepEqual([...gpsDateWindows("2026-12-08", "2026-12-08")], [{
     start: new Date(2026, 11, 8).toISOString(),
     end: new Date(2026, 11, 9).toISOString(),
-  });
+  }]);
+  const windows = [...gpsDateWindows("2026-10-31", "2026-11-02")];
+  assert.equal(windows[0].start, new Date(2026, 9, 31).toISOString());
+  assert.equal(windows.at(-1).end, new Date(2026, 10, 3).toISOString());
+  for (const [index, window] of windows.entries()) {
+    assert.ok(Date.parse(window.end) - Date.parse(window.start) <= 24 * 60 * 60 * 1000);
+    if (index) assert.equal(windows[index - 1].end, window.start);
+  }
+  assert.throws(() => [...gpsDateWindows("2026-12-09", "2026-12-08")], /start date/i);
+  assert.throws(() => [...gpsDateWindows("", "2026-12-08")], /start date/i);
 });
 
 test("track crosses the dateline and shows a break after missing fixes", () => {

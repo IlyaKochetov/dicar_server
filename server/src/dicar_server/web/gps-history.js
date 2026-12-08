@@ -1,9 +1,11 @@
+import { locale, setMessage } from "./i18n.js";
 import { api, errorMessage } from "./api.js";
-import { drawRoute, gpsDayRange, projectRoute, todayForDateInput } from "./gps-route.js";
+import { drawRoute, gpsDateWindows, projectRoute, todayForDateInput } from "./gps-route.js";
 import { openStreetMapUrl } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
 const show = (id, visible) => { $(id).hidden = !visible; };
+const message = (id, source, values) => setMessage($(id), source, values);
 const text = (id, value) => { $(id).textContent = value; };
 let vehicle;
 let connected;
@@ -18,11 +20,12 @@ export function renderGpsHistory(current, visible, online) {
   const supported = visible && typeof current?.gps_history_enabled === "boolean";
   if (vehicle?.id !== (supported ? current.id : undefined)) {
     closeReplay();
+    resetReplayDates();
     $("gps-history-dialog").close();
   }
   vehicle = supported ? current : undefined;
   connected = online;
-  show("gps-history", supported);
+  show("location-sidebar", supported);
   if (!supported) return;
   if (!vehicle.gps_history_enabled && !$("gps-replay").hidden) closeReplay();
   renderActions();
@@ -31,24 +34,22 @@ export function renderGpsHistory(current, visible, online) {
 function renderActions() {
   const enabled = vehicle.gps_history_enabled;
   const hasConsent = Object.hasOwn(vehicle.state || {}, "gps_position");
-  text("gps-history-status", enabled ? "Recording shared GPS fixes."
-    : "Save GPS fixes for replay.");
-  text("gps-history-toggle", enabled ? "Disable and delete history" : "Enable GPS history");
+  message("gps-history-toggle", enabled ? "Disable and delete history" : "Enable GPS history");
   $("gps-history-toggle").disabled = saving || !connected || (!enabled && !hasConsent);
-  show("gps-replay-toggle", enabled);
+  show("gps-replay-form", enabled);
 }
 
 function confirmSetting() {
   const enable = !vehicle.gps_history_enabled;
   const dialog = $("gps-history-dialog");
   dialog.dataset.enable = String(enable);
-  text("gps-history-dialog-title", enable ? "Enable GPS history?" : "Delete GPS history?");
-  text("gps-history-dialog-copy", enable
+  message("gps-history-dialog-title", enable ? "Enable GPS history?" : "Delete GPS history?");
+  message("gps-history-dialog-copy", enable
     ? "The selected server will keep shared GPS positions until the archive is cleared. You and the server operator can access them."
     : "This stops recording and permanently deletes this vehicle’s saved GPS positions.");
-  text("gps-history-apply", enable ? "Enable history" : "Disable and delete");
+  message("gps-history-apply", enable ? "Enable history" : "Disable and delete");
   $("gps-history-apply").className = "btn " + (enable ? "btn-primary" : "btn-danger");
-  text("gps-history-dialog-status", "");
+  message("gps-history-dialog-status", "");
   dialog.showModal();
 }
 
@@ -65,7 +66,7 @@ async function saveSetting() {
     if (!result.enabled) closeReplay();
     dialog.close();
   } catch (error) {
-    if (vehicle?.id === id) text("gps-history-dialog-status", error.code === "gps_sharing_required"
+    if (vehicle?.id === id) message("gps-history-dialog-status", error.code === "gps_sharing_required"
       ? "Enable GPS sharing on the head unit first." : errorMessage(error));
   } finally {
     saving = $("gps-history-apply").disabled = false;
@@ -77,8 +78,6 @@ function closeReplay() {
   generation++;
   resetTrace();
   show("gps-replay", false);
-  $("gps-replay-toggle").setAttribute("aria-expanded", "false");
-  text("gps-replay-toggle", "Replay history");
 }
 
 function resetTrace() {
@@ -95,35 +94,38 @@ function resetTrace() {
   $("gps-replay-position").removeAttribute("aria-valuetext");
 }
 
-function toggleReplay() {
-  if (!$("gps-replay").hidden) { closeReplay(); return; }
+function resetReplayDates() {
   const today = todayForDateInput();
-  const day = $("gps-replay-day");
-  day.max = day.value = today;
-  show("gps-replay", true);
-  $("gps-replay-toggle").setAttribute("aria-expanded", "true");
-  text("gps-replay-toggle", "Close replay");
-  loadDay();
+  for (const id of ["gps-replay-start", "gps-replay-end"]) {
+    const input = $(id);
+    input.max = input.value = today;
+  }
 }
 
-async function loadDay() {
+async function loadReplay() {
   const request = ++generation;
   resetTrace();
-  const day = $("gps-replay-day");
-  text("gps-replay-status", "Loading saved positions…");
+  const start = $("gps-replay-start").value;
+  const end = $("gps-replay-end").value;
+  show("gps-replay", true);
+  message("gps-replay-status", "Loading saved positions…");
   try {
-    const range = new URLSearchParams(gpsDayRange(day.value));
-    const { enabled, points: saved } = await api(`/v1/vehicles/${vehicle.id}/gps-history?${range}`);
-    if (request !== generation) return;
-    if (!enabled) {
-      vehicle.gps_history_enabled = false;
-      closeReplay();
-      renderActions();
-      return;
+    const saved = [];
+    for (const bounds of gpsDateWindows(start, end)) {
+      const range = new URLSearchParams(bounds);
+      const response = await api(`/v1/vehicles/${vehicle.id}/gps-history?${range}`);
+      if (request !== generation) return;
+      if (!response.enabled) {
+        vehicle.gps_history_enabled = false;
+        closeReplay();
+        renderActions();
+        return;
+      }
+      saved.push(...response.points);
     }
     points = saved;
-    text("gps-replay-status", saved.length ? `${saved.length} saved ${saved.length === 1 ? "position" : "positions"}.`
-      : "No saved positions for this date.");
+    message("gps-replay-status", saved.length ? (saved.length === 1 ? "{count} saved position." : "{count} saved positions.")
+      : "No saved positions for these dates.", { count: saved.length });
     if (!points.length) return;
     route = projectRoute(points);
     $("gps-replay-position").max = points.length - 1;
@@ -131,14 +133,14 @@ async function loadDay() {
     show("gps-replay-readings", true);
     seek(0);
   } catch (error) {
-    if (request === generation) text("gps-replay-status", errorMessage(error));
+    if (request === generation) message("gps-replay-status", errorMessage(error));
   }
 }
 
 function seek(index) {
   selected = index;
   const fix = points[index];
-  const time = new Date(fix.observed_at).toLocaleTimeString();
+  const time = new Date(fix.observed_at).toLocaleString(locale());
   $("gps-replay-time").dateTime = fix.observed_at;
   text("gps-replay-time", time);
   text("gps-replay-point", `${fix.latitude_deg.toFixed(5)}, ${fix.longitude_deg.toFixed(5)}`);
@@ -151,6 +153,10 @@ function seek(index) {
   paintTrace();
 }
 
+export function localizeGpsReplay() {
+  if (points.length) seek(selected);
+}
+
 function paintTrace() {
   if (route) drawRoute($("gps-replay-track"), route, selected);
 }
@@ -158,13 +164,13 @@ function paintTrace() {
 function stopPlayback() {
   clearInterval(timer);
   timer = undefined;
-  text("gps-replay-play", "Play");
+  message("gps-replay-play", "Play");
 }
 
 function togglePlayback() {
   if (timer) { stopPlayback(); return; }
   if (selected === points.length - 1) seek(0);
-  text("gps-replay-play", "Pause");
+  message("gps-replay-play", "Pause");
   timer = setInterval(() => {
     seek(selected + 1);
     if (selected === points.length - 1) stopPlayback();
@@ -174,13 +180,16 @@ function togglePlayback() {
 export function initializeGpsHistory() {
   $("gps-history-toggle").addEventListener("click", confirmSetting);
   $("gps-history-apply").addEventListener("click", saveSetting);
-  $("gps-replay-toggle").addEventListener("click", toggleReplay);
+  $("gps-replay-close").addEventListener("click", () => {
+    closeReplay();
+    $("gps-replay-form").querySelector("button").focus();
+  });
   $("gps-replay-play").addEventListener("click", togglePlayback);
   $("gps-replay-position").addEventListener("input", (event) => {
     stopPlayback();
     seek(Number(event.target.value));
   });
-  $("gps-replay-form").addEventListener("submit", (event) => { event.preventDefault(); loadDay(); });
+  $("gps-replay-form").addEventListener("submit", (event) => { event.preventDefault(); loadReplay(); });
   new ResizeObserver(paintTrace).observe($("gps-replay-track"));
   new MutationObserver(paintTrace).observe(document.documentElement, {
     attributes: true, attributeFilter: ["data-bs-theme"],

@@ -1,13 +1,15 @@
+import { initializeLocalization, locale, setMessage, t } from "./i18n.js";
 import { api, clearSession, errorMessage, hasSession, signIn } from "./api.js";
-import { appendHistory, availability, demoVehicle, fresh, gpsFix, parsePairing, temperatureStep, usesEvView } from "./model.js";
+import { appendHistory, availability, demoVehicle, fresh, gpsFix, parsePairing, temperatureStep, usesEvView, vehicleDisplayName } from "./model.js";
 import { renderCards, renderOverview, sourceLabel, telemetryValue } from "./dashboard.js";
-import { initializeGpsHistory, renderGpsHistory } from "./gps-history.js";
-import { initializeVehicleMap, renderVehicleMap } from "./location-map.js";
+import { initializeGpsHistory, localizeGpsReplay, renderGpsHistory } from "./gps-history.js";
+import { initializeVehicleMap, localizeVehicleMap, renderVehicleMap } from "./location-map.js";
 import { decodeImageFile, decodeSource } from "./qr.js";
 import { openVehicleProfile, renderVehicleIdentity, renderVehicleImage, renderVehicleProfile, vehicleProfileSubmission } from "./vehicle-profile.js";
 
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
+const message = (id, source, values) => setMessage($(id), source, values);
 const show = (id, visible) => { $(id).hidden = !visible; };
 const state = { demo: false, vehicle: null, vehicles: [], selected: null, tab: "overview",
   connected: navigator.onLine, pending: false, target: null, dirty: false, epoch: 0, history: [], serverBusy: false };
@@ -25,8 +27,8 @@ const displayPreferences = new Map();
 const displayKey = (vehicle) => "dicar-telemetry-view-" + vehicle.id;
 let serverAction;
 
-function toast(message) {
-  text("toast", message);
+function toast(source, values) {
+  message("toast", source, values);
   show("toast", true);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => show("toast", false), 6000);
@@ -34,7 +36,7 @@ function toast(message) {
 
 function switchTab(tab) {
   state.tab = tab;
-  text("page-title", headings[tab]);
+  message("page-title", headings[tab]);
   document.querySelectorAll("[data-tab]").forEach((button) => {
     const active = button.dataset.tab === tab;
     button.classList.toggle("active", active);
@@ -100,7 +102,7 @@ function reset() {
   Object.assign(state, { vehicle: null, vehicles: [], selected: null, pending: false,
     target: null, dirty: false, demo: false, connected: navigator.onLine, history: [], serverBusy: false });
   renderLocation();
-  text("command-status", "");
+  message("command-status", "");
   text("account-email", "—");
   renderVehicles();
 }
@@ -124,11 +126,11 @@ async function openDashboard(demo = false) {
   show("connection-pill", !demo);
   show("refresh-button", !demo);
   show("freshness-label", !demo);
-  text("trends-period", demo ? "Sample history" : "Current session");
+  message("trends-period", demo ? "Sample history" : "Current session");
   show("network-banner", false);
-  text("network-banner", "Connection lost. Showing the last received state.");
+  message("network-banner", "Connection lost. Showing the last received state.");
   text("server-origin", location.origin);
-  text("server-transport", location.protocol === "https:" ? "Same-origin HTTPS" : "Local development (HTTP)");
+  message("server-transport", location.protocol === "https:" ? "Same-origin HTTPS" : "Local development (HTTP)");
   if (demo) {
     state.vehicle = demoVehicle();
     state.vehicles = [state.vehicle];
@@ -136,10 +138,10 @@ async function openDashboard(demo = false) {
     state.history = demoHistory(state.vehicle);
     state.target = state.vehicle.state.driver_target_c;
     renderVehicles();
-    text("account-email", "Demo (sample data)");
-    text("logout-button", "Exit demo");
+    text("account-email", t("Demo (sample data)"));
+    message("logout-button", "Exit demo");
   } else {
-    text("logout-button", "Sign out");
+    message("logout-button", "Sign out");
     loadAccount(state.epoch);
   }
   switchTab("overview");
@@ -160,7 +162,7 @@ async function loadAccount(epoch) {
 
 function renderVehicles() {
   const selected = state.vehicles.find((vehicle) => vehicle.id === state.selected);
-  text("vehicle-select-name", selected?.display_name ?? "No vehicle");
+  text("vehicle-select-name", vehicleDisplayName(selected));
   renderVehicleImage($("vehicle-select-image"), selected);
   renderVehicleIdentity(selected);
   $("vehicle-select").disabled = state.pending || state.serverBusy || state.vehicles.length < 2;
@@ -179,7 +181,7 @@ function vehicleOption(vehicle) {
   renderVehicleImage(thumbnail, vehicle);
 
   const label = document.createElement("span");
-  label.textContent = vehicle.display_name;
+  label.textContent = vehicleDisplayName(vehicle);
   if (vehicle.model) {
     const model = document.createElement("small");
     model.className = "d-block text-body-secondary";
@@ -197,10 +199,10 @@ function renderConnection() {
   pill.classList.toggle("text-bg-success", live);
   pill.classList.toggle("text-bg-warning", Boolean(online && !live));
   pill.classList.toggle("text-bg-secondary", !online);
-  text("connection-label", connectionLabel(online, live));
+  message("connection-label", connectionLabel(online, live));
   text("freshness-label", freshnessLabel(vehicle?.observed_at, live));
   const source = sourceLabel(vehicle?.state?.source);
-  text("source-label", source);
+  message("source-label", source);
   show("network-banner", !state.connected && !state.demo);
   renderLocation();
 }
@@ -222,10 +224,11 @@ function freshnessLabel(observedAt, live) {
   const stamp = Date.parse(observedAt);
   if (Number.isFinite(stamp)) {
     const seconds = Math.max(0, Math.round((Date.now() - stamp) / 1000));
-    const age = seconds < 60 ? `${seconds}s ago` : `${Math.floor(seconds / 60)}m ago`;
-    return live ? `Updated ${age}` : `Last observation ${age}`;
+    const age = seconds < 60 ? t("{seconds}s ago", { seconds })
+      : t("{minutes}m ago", { minutes: Math.floor(seconds / 60) });
+    return t(live ? "Updated {age}" : "Last observation {age}", { age });
   }
-  return "Waiting for telemetry";
+  return t("Waiting for telemetry");
 }
 
 function renderLocation() {
@@ -235,17 +238,22 @@ function renderLocation() {
   show("location-reading", Boolean(fix));
   show("location-unavailable", !fix);
   if (fix) {
-    text("location-status", state.demo ? "Sample position" : fix.live ? "Live position" : "Last known position");
+    message("location-status", state.demo ? "Sample position" : fix.live ? "Live position" : "Last known position");
+    $("location-status").dataset.live = String(!state.demo && fix.live);
     const coordinates = `${fix.latitude_deg.toFixed(5)}, ${fix.longitude_deg.toFixed(5)}`;
     if ($("location-coordinates").textContent !== coordinates) text("location-coordinates", coordinates);
-    text("location-accuracy", fix.accuracy_m == null ? "" : `Accuracy ±${telemetryValue(fix.accuracy_m, "m", 0)}`);
+    const distance = telemetryValue(fix.accuracy_m, "m", 0);
+    message("location-accuracy", fix.accuracy_m == null ? "" : "Accuracy ±{distance}", { distance });
     $("location-observed").dateTime = fix.observed_at;
-    text("location-observed", new Date(fix.observed_at).toLocaleString());
+    text("location-observed", new Date(fix.observed_at).toLocaleString(locale()));
   } else {
-    text("location-unavailable", vehicle?.state?.gps_position === null
+    message("location-unavailable", vehicle?.state?.gps_position === null
       ? "Waiting for a GPS fix from the head unit."
       : "Enable Share GPS position on the head unit and grant Android location permission.");
-    for (const id of ["location-status", "location-coordinates", "location-accuracy", "location-observed"]) text(id, "");
+    message("location-status", "");
+    message("location-accuracy", "");
+    text("location-coordinates", "");
+    text("location-observed", "");
     $("location-observed").removeAttribute("datetime");
   }
   renderVehicleMap(vehicle, fix, visible, state.connected);
@@ -271,9 +279,9 @@ function renderClimate(data) {
   text("target-temperature", telemetryValue(state.target, "°C"));
   const power = $("climate-power");
   power.setAttribute("aria-pressed", String(data.climate_on === true));
-  power.setAttribute("aria-label", data.climate_on ? "Turn climate off" : "Turn climate on");
+  power.setAttribute("aria-label", t(data.climate_on ? "Turn climate off" : "Turn climate on"));
   $("auto-button").setAttribute("aria-pressed", String(data.climate_auto === true));
-  text("auto-button", data.climate_auto ? "Auto climate on" : "Auto climate");
+  message("auto-button", data.climate_auto ? "Auto climate on" : "Auto climate");
   updateControls();
 }
 
@@ -304,7 +312,7 @@ function updateControls() {
   $("climate-power").disabled = !canControl("climate.power");
   $("auto-button").disabled = !canControl("climate.auto");
   updateTemperatureControls(caps);
-  text("control-reason", controlReason() ||
+  message("control-reason", controlReason() ||
     (caps?.actions?.length ? "Available while parked. Your head unit checks every command." : "No remote climate capabilities reported."));
   updateServerControls();
 }
@@ -357,14 +365,14 @@ function renderServer() {
   const vehicle = state.vehicle;
   renderVehicleProfile(vehicle);
   show("paired-panel", Boolean(vehicle));
-  text("pairing-summary", vehicle
+  message("pairing-summary", vehicle
     ? "Start pairing on a head unit to add it to this account."
     : "No vehicle paired. Start pairing on your head unit, then claim its code here.");
   $("pair-open").disabled = state.demo || state.serverBusy;
   if (!vehicle) return;
-  text("remote-access", remoteLabel(vehicle));
-  text("sharing-status", vehicle.extended_sharing_enabled ? "Enabled" : "Off");
-  text("sharing-button", vehicle.extended_sharing_enabled ? "Disable extended sharing" : "Enable extended sharing");
+  message("remote-access", remoteLabel(vehicle));
+  message("sharing-status", vehicle.extended_sharing_enabled ? "Enabled" : "Off");
+  message("sharing-button", vehicle.extended_sharing_enabled ? "Disable extended sharing" : "Enable extended sharing");
 }
 
 async function saveVehicleProfile(event) {
@@ -381,7 +389,7 @@ async function saveVehicleProfile(event) {
   const epoch = ++state.epoch;
   state.serverBusy = true;
   $("vehicle-profile-save").disabled = true;
-  text("vehicle-profile-status", "");
+  message("vehicle-profile-status", "");
   renderVehicles();
   updateControls();
   try {
@@ -394,7 +402,7 @@ async function saveVehicleProfile(event) {
     toast("Vehicle profile saved.");
   } catch (error) {
     if (epoch === state.epoch) {
-      if (dialog.open) text("vehicle-profile-status", errorMessage(error));
+      if (dialog.open) message("vehicle-profile-status", errorMessage(error));
       else toast(errorMessage(error));
     }
   } finally {
@@ -413,13 +421,13 @@ function confirmServerAction(remove) {
   const vehicle = state.vehicle;
   const enable = !vehicle.extended_sharing_enabled;
   serverAction = { id: vehicle.id, remove, enable };
-  text("server-confirm-title", remove ? "Remove vehicle?" : enable ? "Enable extended sharing?" : "Disable extended sharing?");
-  text("server-confirm-note", remove
-    ? vehicle.display_name + " will be disconnected. Its server credential and latest telemetry snapshot will be removed."
+  message("server-confirm-title", remove ? "Remove vehicle?" : enable ? "Enable extended sharing?" : "Disable extended sharing?");
+  message("server-confirm-note", remove
+    ? "{name} will be disconnected. Its server credential and latest telemetry snapshot will be removed."
     : enable ? "The server can receive trip and altitude readings after you also grant consent on the head unit."
-      : "The server will remove extended readings from its latest snapshot.");
-  text("server-confirm-apply", remove ? "Remove vehicle" : enable ? "Enable sharing" : "Disable sharing");
-  text("server-confirm-status", "");
+      : "The server will remove extended readings from its latest snapshot.", { name: vehicle.display_name });
+  message("server-confirm-apply", remove ? "Remove vehicle" : enable ? "Enable sharing" : "Disable sharing");
+  message("server-confirm-status", "");
   $("server-confirm-apply").disabled = false;
   $("server-confirm").showModal();
 }
@@ -431,7 +439,7 @@ async function applyServerAction() {
   const epoch = ++state.epoch;
   state.serverBusy = true;
   $("server-confirm-apply").disabled = true;
-  text("server-confirm-status", "Waiting for the server…");
+  message("server-confirm-status", "Waiting for the server…");
   renderVehicles();
   updateControls();
   try {
@@ -445,7 +453,7 @@ async function applyServerAction() {
     toast(remove ? "Vehicle removed." : "Extended sharing updated.");
   } catch (error) {
     if (epoch === state.epoch) {
-      text("server-confirm-status", errorMessage(error));
+      message("server-confirm-status", errorMessage(error));
       if (!$("server-confirm").open) toast(errorMessage(error));
     }
   } finally {
@@ -554,7 +562,7 @@ function handleRefreshError(error) {
   updateControls();
   renderServer();
   show("empty-state", false);
-  text("network-banner", state.vehicle ? "Connection lost. Showing the last received state." : errorMessage(error));
+  message("network-banner", state.vehicle ? "Connection lost. Showing the last received state." : errorMessage(error));
 }
 
 function schedulePoll() {
@@ -588,9 +596,9 @@ const resultLabels = {
 async function awaitCommand(result, vehicleId, epoch) {
   const deadline = Date.parse(result.expires_at) + 2000;
   while (["accepted", "delivered"].includes(result.status)) {
-    text("command-status", resultLabels[result.status]);
+    message("command-status", resultLabels[result.status]);
     if (Date.now() > deadline) {
-      text("command-status", "Result unavailable. Check your car before sending another command.");
+      message("command-status", "Result unavailable. Check your car before sending another command.");
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 1200));
@@ -598,7 +606,7 @@ async function awaitCommand(result, vehicleId, epoch) {
     result = await api(`/v1/vehicles/${vehicleId}/commands/${result.command_id}`);
     if (epoch !== state.epoch) return;
   }
-  text("command-status", resultLabels[result.status] || "Result unavailable.");
+  message("command-status", resultLabels[result.status] || "Result unavailable.");
   if (result.status === "confirmed") state.dirty = false;
 }
 
@@ -613,7 +621,7 @@ async function sendCommand(action, parameters) {
   state.pending = true;
   $("vehicle-select").disabled = true;
   updateControls();
-  text("command-status", "Sending to your head unit…");
+  message("command-status", "Sending to your head unit…");
   try {
     const result = await api(`/v1/vehicles/${vehicleId}/commands`, {
       method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
@@ -621,7 +629,7 @@ async function sendCommand(action, parameters) {
     });
     if (epoch === state.epoch) await awaitCommand(result, vehicleId, epoch);
   } catch (error) {
-    if (epoch === state.epoch) text("command-status", `${errorMessage(error)} No command will be queued or automatically retried.`);
+    if (epoch === state.epoch) message("command-status", "{error} No command will be queued or automatically retried.", { error: () => t(errorMessage(error)) });
   } finally {
     if (epoch === state.epoch) {
       state.pending = false;
@@ -639,14 +647,14 @@ function previewCommand(action, parameters) {
   if (action === "climate.temperature") data.driver_target_c = parameters.celsius;
   state.dirty = false;
   renderClimate(data);
-  text("command-status", "Demo updated. No command was sent to a vehicle.");
+  message("command-status", "Demo updated. No command was sent to a vehicle.");
 }
 
 function openPairing() {
   if (state.demo || state.serverBusy) return;
   $("pair-form").reset();
   $("pair-submit").disabled = false;
-  text("pair-status", "");
+  message("pair-status", "");
   show("pair-countdown", false);
   pairDeadline = 0;
   $("pair-dialog").showModal();
@@ -660,7 +668,7 @@ function checkPairing(vehicles) {
     toast("Head unit paired.");
   } else if (Date.now() >= pairDeadline) {
     pairDeadline = 0;
-    text("pair-status", "No new vehicle appeared yet. Check the head unit; start a new pairing if its code expired.");
+    message("pair-status", "No new vehicle appeared yet. Check the head unit; start a new pairing if its code expired.");
     $("pair-submit").disabled = false;
     show("pair-countdown", false);
   }
@@ -674,7 +682,7 @@ function renderPairCountdown() {
     return;
   }
   show("pair-countdown", true);
-  text("pair-countdown", "Waiting for approval (up to " + seconds + "s)");
+  message("pair-countdown", "Waiting for approval (up to {seconds}s)", { seconds });
 }
 
 let pairKnownIds = new Set();
@@ -683,7 +691,7 @@ async function claimPairing(event) {
   const epoch = state.epoch;
   const generation = pairGeneration;
   $("pair-submit").disabled = true;
-  text("pair-status", "");
+  message("pair-status", "");
   try {
     const { id, secret } = parsePairing($("pair-link").value, location.origin);
     pairKnownIds = new Set(state.vehicles.map((vehicle) => vehicle.id));
@@ -691,13 +699,13 @@ async function claimPairing(event) {
     if (epoch !== state.epoch || generation !== pairGeneration || !$("pair-dialog").open) return;
     $("pair-link").value = "";
     stopCamera();
-    text("pair-status", "Pairing claimed. Approve this account on your head unit.");
+    message("pair-status", "Pairing claimed. Approve this account on your head unit.");
     pairDeadline = Date.now() + 120000;
     renderPairCountdown();
     schedulePoll();
   } catch (error) {
     if (epoch === state.epoch && generation === pairGeneration && $("pair-dialog").open) {
-      text("pair-status", errorMessage(error));
+      message("pair-status", errorMessage(error));
       $("pair-submit").disabled = false;
     }
   }
@@ -717,27 +725,27 @@ function acceptQRCode(value) {
   parsePairing(value, location.origin);
   $("pair-link").value = value;
   stopCamera();
-  text("pair-status", "QR code read. Tap Connect head unit to continue.");
+  message("pair-status", "QR code read. Tap Connect head unit to continue.");
 }
 
 async function readPairingImage(file) {
   stopCamera();
   const generation = cameraGeneration;
-  text("pair-status", "Reading QR image…");
+  message("pair-status", "Reading QR image…");
   try {
     const value = await decodeImageFile(file);
     if (generation !== cameraGeneration || !$("pair-dialog").open) return;
     if (!value) throw new Error("No QR code found. Choose a clear image with the entire code visible.");
     acceptQRCode(value);
   } catch (error) {
-    if (generation === cameraGeneration) text("pair-status", errorMessage(error));
+    if (generation === cameraGeneration) message("pair-status", errorMessage(error));
   }
 }
 
 async function pasteQRImage() {
   const generation = cameraGeneration;
   if (!navigator.clipboard?.read) {
-    text("pair-status", "Paste an image into the pairing field using your browser’s Paste command, or choose Upload image.");
+    message("pair-status", "Paste an image into the pairing field using your browser’s Paste command, or choose Upload image.");
     $("pair-link").focus();
     return;
   }
@@ -748,9 +756,9 @@ async function pasteQRImage() {
       const type = item.types.find((value) => value.startsWith("image/"));
       if (type) { await readPairingImage(await item.getType(type)); return; }
     }
-    text("pair-status", "Your clipboard has no image. Copy the QR image or choose Upload image.");
+    message("pair-status", "Your clipboard has no image. Copy the QR image or choose Upload image.");
   } catch {
-    text("pair-status", "Clipboard access unavailable. Paste directly into the pairing field or choose Upload image.");
+    message("pair-status", "Clipboard access unavailable. Paste directly into the pairing field or choose Upload image.");
   }
 }
 
@@ -765,7 +773,7 @@ function scanFrame() {
     scanTimer = setTimeout(scanFrame, 350);
   } catch (error) {
     stopCamera();
-    text("pair-status", errorMessage(error));
+    message("pair-status", errorMessage(error));
   }
 }
 
@@ -795,7 +803,7 @@ async function startCamera() {
       NotFoundError: "No camera found. Upload or paste the QR image instead.",
       NotReadableError: "The camera is busy. Close other camera apps, or upload/paste the QR image.",
     };
-    text("pair-status", messages[error.name] || errorMessage(error));
+    message("pair-status", messages[error.name] || errorMessage(error));
   } finally {
     $("scan-button").disabled = false;
   }
@@ -820,19 +828,19 @@ async function logout() {
     clearSession();
     showLogin();
   } catch (error) {
-    toast(`${errorMessage(error)} Sign-out could not be confirmed. Reconnect and try again.`);
+    toast("{error} Sign-out could not be confirmed. Reconnect and try again.", { error: () => t(errorMessage(error)) });
   } finally { $("logout-button").disabled = false; }
 }
 
 $("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   $("login-submit").disabled = true;
-  text("login-error", "");
+  message("login-error", "");
   try {
     await signIn($("email").value.trim(), $("password").value);
     $("password").value = "";
     await openDashboard();
-  } catch (error) { text("login-error", errorMessage(error)); }
+  } catch (error) { message("login-error", errorMessage(error)); }
   finally { $("login-submit").disabled = false; }
 });
 
@@ -867,7 +875,7 @@ $("vehicle-select-options").addEventListener("click", async (event) => {
   state.target = null;
   state.dirty = false;
   state.epoch += 1;
-  text("command-status", "");
+  message("command-status", "");
   renderVehicles();
   renderVehicle();
   await refresh();
@@ -913,12 +921,12 @@ document.querySelectorAll(".dialog-close").forEach((button) => button.addEventLi
 document.querySelectorAll(".install-trigger").forEach((button) => button.addEventListener("click", install));
 window.addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); installPrompt = event; });
 window.addEventListener("appinstalled", () => { installPrompt = null; toast("DiCar is now on your home screen."); });
-window.addEventListener("dicar-session-expired", () => { showLogin(); text("login-error", "Your session has ended. Please sign in again."); });
+window.addEventListener("dicar-session-expired", () => { showLogin(); message("login-error", "Your session has ended. Please sign in again."); });
 window.addEventListener("offline", () => {
   state.connected = false;
   clearTimeout(pollTimer);
   if (!$("app-view").hidden) {
-    text("network-banner", "Connection lost. Showing the last received state.");
+    message("network-banner", "Connection lost. Showing the last received state.");
     renderConnection();
     updateControls();
     renderServer();
@@ -945,5 +953,13 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
 restoreRefreshInterval();
 initializeGpsHistory();
 initializeVehicleMap();
+initializeLocalization(() => {
+  if ($("app-view").hidden) return;
+  if (state.demo) text("account-email", t("Demo (sample data)"));
+  renderVehicles();
+  renderVehicle();
+  localizeVehicleMap();
+  localizeGpsReplay();
+});
 if (new URLSearchParams(location.search).get("demo") === "1") openDashboard(true);
 else if (hasSession()) openDashboard();

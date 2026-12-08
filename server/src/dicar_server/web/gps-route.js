@@ -1,8 +1,16 @@
-export function gpsDayRange(day) {
-  const start = new Date(`${day}T00:00:00`);
-  const end = new Date(start);
+export function* gpsDateWindows(startDay, endDay) {
+  const start = new Date(`${startDay}T00:00:00`);
+  const end = new Date(`${endDay}T00:00:00`);
+  if (!(start <= end)) throw new RangeError("Choose a start date on or before the end date.");
   end.setDate(end.getDate() + 1);
-  return { start: start.toISOString(), end: end.toISOString() };
+  end.setHours(0, 0, 0, 0);
+  const dayMs = 24 * 60 * 60 * 1000;
+  for (let cursor = start.getTime(); cursor < end.getTime(); cursor += dayMs) {
+    yield {
+      start: new Date(cursor).toISOString(),
+      end: new Date(Math.min(cursor + dayMs, end.getTime())).toISOString(),
+    };
+  }
 }
 
 export function todayForDateInput(now = new Date()) {
@@ -16,15 +24,20 @@ export function projectRoute(points) {
   const longitudeScale = Math.cos(first.latitude_deg * Math.PI / 180);
   let longitude = 0;
   let previous = first;
+  let west = 0, east = 0, north = 0, south = 0;
   const path = points.map((point) => {
     longitude += (point.longitude_deg - previous.longitude_deg + 540) % 360 - 180;
     const gap = Date.parse(point.observed_at) - Date.parse(previous.observed_at) > 120000;
     previous = point;
-    return { x: longitude * longitudeScale, y: first.latitude_deg - point.latitude_deg, gap };
+    const x = longitude * longitudeScale;
+    const y = first.latitude_deg - point.latitude_deg;
+    west = Math.min(west, x);
+    east = Math.max(east, x);
+    north = Math.min(north, y);
+    south = Math.max(south, y);
+    return { x, y, gap };
   });
-  const x = path.map((point) => point.x);
-  const y = path.map((point) => point.y);
-  return { path, west: Math.min(...x), east: Math.max(...x), north: Math.min(...y), south: Math.max(...y) };
+  return { path, west, east, north, south };
 }
 
 export function drawRoute(canvas, route, selected) {

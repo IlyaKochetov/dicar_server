@@ -1,3 +1,4 @@
+import { setMessage, t } from "./i18n.js";
 import { api } from "./api.js";
 
 const $ = (id) => document.getElementById(id);
@@ -25,7 +26,7 @@ function createMap(center) {
   const L = window.L;
   longitudeAnchor = center.longitude_deg;
   map = L.map($("location-map"), { preferCanvas: true, scrollWheelZoom: false });
-  $("location-map-error").textContent = "Map tiles are unavailable.";
+  setMessage($("location-map-error"), "Map tiles are unavailable.");
   map.setView(coordinates(center), MAP_ZOOM);
   map.attributionControl.setPrefix(false);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -36,7 +37,8 @@ function createMap(center) {
   hotspotLayer = L.featureGroup().addTo(map);
   carMarker = L.circleMarker(coordinates(center), {
     radius: 8, color: "white", weight: 2, fillColor: "#1764df", fillOpacity: 1,
-  }).bindTooltip("Vehicle");
+  }).bindTooltip(t("Vehicle"));
+  localizeZoomControls();
 }
 
 function drawMap() {
@@ -63,7 +65,8 @@ function clearMap() {
 function durationLabel(seconds) {
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
-  return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+  return hours ? t("{hours}h {minutes}m", { hours, minutes: minutes % 60 })
+    : t("{minutes}m", { minutes });
 }
 
 function showHotspots(points, fit = false) {
@@ -78,8 +81,14 @@ function showHotspots(points, fit = false) {
     }).bindTooltip(duration).addTo(hotspotLayer);
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "btn btn-sm btn-outline-secondary";
-    button.textContent = `${point.latitude_deg.toFixed(5)}, ${point.longitude_deg.toFixed(5)} (${duration})`;
+    button.className = "location-hotspot";
+    const coordinate = document.createElement("span");
+    coordinate.className = "location-hotspot-coordinate font-monospace";
+    coordinate.textContent = `${point.latitude_deg.toFixed(5)}, ${point.longitude_deg.toFixed(5)}`;
+    const time = document.createElement("strong");
+    time.className = "location-hotspot-duration";
+    time.textContent = duration;
+    button.append(coordinate, time);
     button.addEventListener("click", () => {
       map.setView(marker.getLatLng(), MAP_ZOOM);
       marker.openTooltip();
@@ -100,15 +109,15 @@ async function loadHotspots(fit) {
   const days = $("location-hotspots-days").value;
   const status = $("location-hotspots-status");
   schedule.refreshAt = Date.now() + REFRESH_MS;
-  status.textContent = "Loading hot spots…";
+  setMessage(status, "Loading hot spots…");
   try {
     const result = await api(`/v1/vehicles/${schedule.id}/gps-hotspots?days=${days}`);
     if (request !== schedule.request) return;
     showHotspots(result, fit);
-    status.textContent = hotspots.length ? "Estimated from recorded GPS fixes."
-      : "No stops recorded for this period.";
+    setMessage(status, hotspots.length ? "Estimated from recorded GPS fixes."
+      : "No stops recorded for this period.");
   } catch {
-    if (request === schedule.request) status.textContent = "Hot spots are unavailable.";
+    if (request === schedule.request) setMessage(status, "Hot spots are unavailable.");
   }
 }
 
@@ -127,12 +136,28 @@ export function renderVehicleMap(vehicle, fix, visible, connected) {
   $("location-hotspots").hidden = !enabled;
   drawMap();
   if (id && fix && !map) {
-    $("location-map-error").textContent = "This latitude is outside the map’s coverage.";
+    setMessage($("location-map-error"), "This latitude is outside the map’s coverage.");
     $("location-map-error").hidden = false;
   }
   if (enabled && connected && Date.now() >= schedule.refreshAt) {
     loadHotspots(!hotspots.length);
   }
+}
+
+function localizeZoomControls() {
+  const container = $("location-map");
+  for (const [direction, source] of [["in", "Zoom in"], ["out", "Zoom out"]]) {
+    const button = container.querySelector(`.leaflet-control-zoom-${direction}`);
+    button.title = t(source);
+    button.setAttribute("aria-label", button.title);
+  }
+}
+
+export function localizeVehicleMap() {
+  if (!map) return;
+  localizeZoomControls();
+  carMarker.setTooltipContent(t("Vehicle"));
+  if (hotspots.length) showHotspots(hotspots);
 }
 
 export function initializeVehicleMap() {
