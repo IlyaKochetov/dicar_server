@@ -33,7 +33,10 @@ h1 { letter-spacing: -.035em; }
 .brand-mark { width: 2rem; height: 2rem; }
 .vehicle-swatch { width: .75rem; height: .75rem; }
 .vehicle-selector { width: min(100%, 16rem); min-width: 0; }
-.vehicle-selector .form-select { width: auto; min-width: 0; flex: 1 1 auto; text-overflow: ellipsis; }
+.vehicle-selector-arrow { width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-.1rem) rotate(45deg); }
+.vehicle-thumbnail { width: 3.25rem; height: 2rem; object-fit: contain; flex-shrink: 0; }
+.vehicle-preview { display: block; width: min(100%, 23rem); height: 9rem; object-fit: contain; }
+#vehicle-select-options .list-group-item[aria-current="true"] { background: var(--bs-primary-bg-subtle); }
 
 header .nav-pills {
   --bs-nav-pills-link-active-color: var(--bs-primary-text-emphasis);
@@ -77,6 +80,9 @@ meter::-moz-meter-bar { background: currentColor; border-radius: inherit; }
 .trend-axis { stroke: var(--bs-border-color); vector-effect: non-scaling-stroke; }
 .trend-fill { opacity: .13; }
 .trend-line { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.gps-replay-track { display: block; width: 100%; height: clamp(13rem, 34vw, 22rem); }
+#gps-replay-position { min-width: 7rem; }
+.location-map { height: clamp(17rem, 45vh, 29rem); isolation: isolate; background: var(--bs-tertiary-bg); }
 
 dialog {
   --bs-modal-padding: 1.25rem;

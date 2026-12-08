@@ -243,6 +243,20 @@ class Sharing(Model):
     extended_sharing_enabled: Boolean
 
 
+class GpsHistorySetting(Model):
+    enabled: Boolean
+
+
+class GpsHistory(GpsHistorySetting):
+    points: list[GpsPosition]
+
+
+class GpsHotspot(Model):
+    latitude_deg: Number
+    longitude_deg: Number
+    seconds: Annotated[int, Field(gt=0)]
+
+
 class Capabilities(Model):
     actions: list[Literal["climate.power", "climate.auto", "climate.temperature"]] = Field(
         default_factory=list, max_length=3
@@ -410,6 +424,7 @@ class Snapshot(Model):
 class VehicleProfile(Model):
     display_name: str
     color: str | None = None
+    paint_id: str | None = None
     model_id: str | None = None
     model_year: int | None = None
     model: VehicleModel | None = None
@@ -420,6 +435,7 @@ class VehicleProfileUpdate(Model):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
     ] | None = None
     color: Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$", to_lower=True)] | None = None
+    paint_id: Annotated[str, StringConstraints(min_length=1, max_length=64)] | None = None
     model_id: Annotated[str, StringConstraints(max_length=64)] | None = None
     model_year: Annotated[int, Field(strict=True, ge=1900, le=2100)] | None = None
 
@@ -447,6 +463,7 @@ class VehicleDetail(VehicleSummary):
     protocol_version: Literal[1]
     capabilities: Capabilities | None
     extended_sharing_enabled: bool
+    gps_history_enabled: bool
 
 
 class CommandResponse(Model):

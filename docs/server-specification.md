@@ -118,9 +118,12 @@ All endpoints are prefixed `/v1` except health, metrics and discovery. Generate 
 | GET | `/v1/vehicles` | User | Owner's paired vehicles |
 | GET | `/v1/vehicles/{id}` | Owner | Connection and capabilities summary |
 | GET | `/v1/vehicles/{id}/state` | Owner | Last allowlisted state, timestamps and freshness |
+| GET | `/v1/vehicles/{id}/gps-history` | Owner | Read archived GPS fixes in a time range |
+| PUT | `/v1/vehicles/{id}/gps-history` | Owner | Enable GPS recording or disable and delete its archive |
+| GET | `/v1/vehicles/{id}/gps-hotspots` | Owner | Rank places by estimated stopped time from the GPS archive |
 | POST | `/v1/vehicles/{id}/commands` | Owner | Send approved command to **online** car |
 | GET | `/v1/vehicles/{id}/commands/{command_id}` | Owner | Check delivery and result |
-| DELETE | `/v1/vehicles/{id}` | Owner | Unpair the vehicle, revoke device access, and purge the snapshot |
+| DELETE | `/v1/vehicles/{id}` | Owner | Unpair the vehicle, revoke device access, and purge the snapshot and GPS archive |
 | POST | `/v1/device/rotate` | Device credential | Issue a replacement credential, revoke the old one, and disconnect the socket |
 | GET | `/healthz` | Public | Liveness only |
 | GET | `/readyz` | Operator/network restricted | DB and service readiness |
@@ -174,7 +177,9 @@ Include `source` (`byd_auto`, `di_plus`, or `mock`) and `quality` (`measured`, `
 
 **Default privacy:** GPS and hardware sharing are independently off by default. Both require informed opt-in on the head unit, in addition to ordinary remote sharing. GPS also requires Android location permission. Pairing, remote climate, extended telemetry, and changes made from owner clients cannot enable either category. VIN, Android ID, SIM details, hardware serial numbers, MAC addresses, arbitrary system properties and per-second raw telemetry uploads are excluded.
 
-Store **only the latest allowlisted snapshot** per vehicle in v1, including any opted-in GPS position and hardware info. The server exposes both objects only to authorized owners via `GET /v1/vehicles/{id}/state` and `vehicle.state` WebSocket events. Mark a snapshot stale after **30 seconds**, even if the user remains online. Purge both objects when unpairing and keep no location or hardware history. An opt-out made offline takes effect on the server when the head unit sends its replacement snapshot.
+Store the latest allowlisted snapshot per vehicle, including any opted-in GPS position and hardware info. The server exposes that snapshot's GPS and hardware objects only to authorized owners via `GET /v1/vehicles/{id}/state` and `vehicle.state` WebSocket events. Mark a snapshot stale after **30 seconds**, even if the user remains online. Purge both objects when unpairing. An opt-out made offline takes effect on the server when the head unit sends its replacement snapshot.
+
+The owner may separately enable a GPS archive per vehicle for replay. Archive recording starts disabled, requires the head unit to share GPS, and stores valid fixes at least ten seconds apart after enablement. Fixes are kept until the archive is cleared. Owner endpoints read the archive by fix-time interval and stop recording with deletion. A snapshot that omits GPS also stops recording and clears history. Hardware remains latest-only. See [GPS history in Protocol v1](protocol-v1.md#gps-history).
 
 Default retention is at most 24 hours for pairing records and 30 days for command and audit metadata. The operator configures retention and documents the policy for revocation and security records.
 
@@ -317,5 +322,5 @@ GitHub Actions runs lint, static analysis, and tests, builds the server image, a
 
 - **Head-unit availability.** The server marks the head unit offline when its connection is lost. Remote wake-up, Android sleep bypasses, T-Box or modem firmware changes, and BYD region bypasses are outside v1.
 - **Vehicle control.** The allowlist in §10 defines remote control. Lock/unlock, ignition, movement, firmware flashing, arbitrary BYDAuto calls, remote shell, and ADB are outside v1.
-- **Data and integrations.** v1 stores the latest snapshot per vehicle. Trip history, location tracking, Home Assistant/MQTT integration, and native push notifications are outside v1.
+- **Data and integrations.** v1 stores the latest snapshot per vehicle and supports GPS replay with explicit consent. Trip detection, Home Assistant/MQTT integration, and native push notifications are outside v1.
 - **Hosting.** Self-hosted deployments operate independently of any managed DiCar service. Public signup, invitations, email password recovery, and multi-worker routing are outside v1. Managed service availability, billing, and operator policies are outside the protocol.

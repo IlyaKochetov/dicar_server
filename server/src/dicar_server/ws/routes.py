@@ -11,6 +11,7 @@ from dicar_server.api.routes import audit, owned
 from dicar_server.db.models import Command, VehicleState
 from dicar_server.models.protocol import Capabilities, Envelope, Result, State, Subscription
 from dicar_server.security.auth import bearer, device, owner
+from dicar_server.services.gps_history import archive_gps_fix
 from dicar_server.services.state import shared_state, snapshot
 from dicar_server.ws.registry import Connection
 
@@ -170,6 +171,7 @@ async def websocket(socket: WebSocket, role: str):
                                 setattr(record, key, value)
                         else:
                             db.add(VehicleState(vehicle_id=vehicle.id, **values))
+                        await archive_gps_fix(db, vehicle, state)
                         await db.commit()
                         await registry.publish(
                             vehicle.id,

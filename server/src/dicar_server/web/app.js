@@ -1,8 +1,10 @@
 import { api, clearSession, errorMessage, hasSession, signIn } from "./api.js";
-import { appendHistory, availability, demoVehicle, fresh, gpsFix, openStreetMapUrl, parsePairing, temperatureStep, usesEvView } from "./model.js";
+import { appendHistory, availability, demoVehicle, fresh, gpsFix, parsePairing, temperatureStep, usesEvView } from "./model.js";
 import { renderCards, renderOverview, sourceLabel, telemetryValue } from "./dashboard.js";
+import { initializeGpsHistory, renderGpsHistory } from "./gps-history.js";
+import { initializeVehicleMap, renderVehicleMap } from "./location-map.js";
 import { decodeImageFile, decodeSource } from "./qr.js";
-import { openVehicleProfile, renderVehicleProfile, vehicleProfileSubmission } from "./vehicle-profile.js";
+import { openVehicleProfile, renderVehicleIdentity, renderVehicleImage, renderVehicleProfile, vehicleProfileSubmission } from "./vehicle-profile.js";
 
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
@@ -18,7 +20,6 @@ let cameraGeneration = 0;
 let scanTimer;
 let pairDeadline = 0;
 let pairGeneration = 0;
-let locationMapOpen = false;
 const headings = { overview: "Overview", cards: "Telemetry", server: "Manage vehicle" };
 const displayPreferences = new Map();
 const displayKey = (vehicle) => "dicar-telemetry-view-" + vehicle.id;
@@ -101,7 +102,7 @@ function reset() {
   renderLocation();
   text("command-status", "");
   text("account-email", "—");
-  text("vehicle-select", "");
+  renderVehicles();
 }
 
 function showLogin() {
@@ -128,7 +129,6 @@ async function openDashboard(demo = false) {
   text("network-banner", "Connection lost. Showing the last received state.");
   text("server-origin", location.origin);
   text("server-transport", location.protocol === "https:" ? "Same-origin HTTPS" : "Local development (HTTP)");
-  renderVehicles();
   if (demo) {
     state.vehicle = demoVehicle();
     state.vehicles = [state.vehicle];
@@ -159,14 +159,35 @@ async function loadAccount(epoch) {
 }
 
 function renderVehicles() {
-  const select = $("vehicle-select");
-  const options = state.vehicles.map((vehicle) => {
-    const option = new Option(vehicle.display_name, vehicle.id);
-    option.selected = vehicle.id === state.selected;
-    return option;
-  });
-  select.replaceChildren(...(options.length ? options : [new Option("No vehicle", "")]));
-  select.disabled = state.pending || state.serverBusy || options.length < 2;
+  const selected = state.vehicles.find((vehicle) => vehicle.id === state.selected);
+  text("vehicle-select-name", selected?.display_name ?? "No vehicle");
+  renderVehicleImage($("vehicle-select-image"), selected);
+  renderVehicleIdentity(selected);
+  $("vehicle-select").disabled = state.pending || state.serverBusy || state.vehicles.length < 2;
+}
+
+function vehicleOption(vehicle) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "list-group-item list-group-item-action d-flex align-items-center gap-3";
+  button.dataset.vehicleId = vehicle.id;
+  if (vehicle.id === state.selected) button.setAttribute("aria-current", "true");
+
+  const thumbnail = document.createElement("img");
+  thumbnail.className = "vehicle-thumbnail";
+  thumbnail.alt = "";
+  renderVehicleImage(thumbnail, vehicle);
+
+  const label = document.createElement("span");
+  label.textContent = vehicle.display_name;
+  if (vehicle.model) {
+    const model = document.createElement("small");
+    model.className = "d-block text-body-secondary";
+    model.textContent = `${vehicle.model.brand} ${vehicle.model.name}`;
+    label.append(model);
+  }
+  button.append(thumbnail, label);
+  return button;
 }
 
 function renderConnection() {
@@ -210,12 +231,14 @@ function freshnessLabel(observedAt, live) {
 function renderLocation() {
   const vehicle = state.vehicle?.id === state.selected ? state.vehicle : null;
   const fix = gpsFix(vehicle, state.connected);
+  const visible = state.tab === "overview" && !document.hidden;
   show("location-reading", Boolean(fix));
   show("location-unavailable", !fix);
   if (fix) {
     text("location-status", state.demo ? "Sample position" : fix.live ? "Live position" : "Last known position");
-    text("location-coordinates", `${fix.latitude_deg.toFixed(5)}, ${fix.longitude_deg.toFixed(5)}`);
-    text("location-accuracy", telemetryValue(fix.accuracy_m, "m", 0));
+    const coordinates = `${fix.latitude_deg.toFixed(5)}, ${fix.longitude_deg.toFixed(5)}`;
+    if ($("location-coordinates").textContent !== coordinates) text("location-coordinates", coordinates);
+    text("location-accuracy", fix.accuracy_m == null ? "" : `Accuracy ±${telemetryValue(fix.accuracy_m, "m", 0)}`);
     $("location-observed").dateTime = fix.observed_at;
     text("location-observed", new Date(fix.observed_at).toLocaleString());
   } else {
@@ -225,21 +248,22 @@ function renderLocation() {
     for (const id of ["location-status", "location-coordinates", "location-accuracy", "location-observed"]) text(id, "");
     $("location-observed").removeAttribute("datetime");
   }
-  renderLocationMap(fix && openStreetMapUrl(fix));
+  renderVehicleMap(vehicle, fix, visible, state.connected);
+  renderGpsHistory(vehicle, visible, state.connected);
 }
 
-function renderLocationMap(url) {
-  if (!url || state.tab !== "overview" || document.hidden) locationMapOpen = false;
-  const frame = $("location-map");
-  if (locationMapOpen && frame.getAttribute("src") !== url) frame.src = url;
-  if (!locationMapOpen && frame.hasAttribute("src")) frame.removeAttribute("src");
-  show("location-map", locationMapOpen);
-  show("location-map-container", locationMapOpen);
-  show("location-map-toggle", Boolean(url));
-  text("location-map-note", url ? "The map shares this location with OpenStreetMap while open."
-    : "This latitude is outside the map’s coverage.");
-  text("location-map-toggle", locationMapOpen ? "Hide map" : "Show map");
-  $("location-map-toggle").setAttribute("aria-expanded", String(locationMapOpen));
+async function copyCoordinates() {
+  const coordinates = $("location-coordinates");
+  try {
+    await navigator.clipboard.writeText(coordinates.textContent);
+    toast("Coordinates copied.");
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(coordinates);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    toast("Coordinates selected. Use your device’s Copy command.");
+  }
 }
 
 function renderClimate(data) {
@@ -826,18 +850,25 @@ $("refresh-button").addEventListener("click", async () => {
   await refresh({ feedback: true });
   schedulePoll();
 });
-$("location-map-toggle").addEventListener("click", () => {
-  locationMapOpen = !locationMapOpen;
-  renderLocation();
+$("location-copy").addEventListener("click", copyCoordinates);
+$("vehicle-select").addEventListener("click", () => {
+  $("vehicle-select-options").replaceChildren(...state.vehicles.map(vehicleOption));
+  $("vehicle-select-dialog").showModal();
+  $("vehicle-select-options").querySelector('[aria-current="true"]')?.focus();
 });
-$("vehicle-select").addEventListener("change", async (event) => {
-  state.selected = event.target.value;
+$("vehicle-select-options").addEventListener("click", async (event) => {
+  const id = event.target.closest("[data-vehicle-id]")?.dataset.vehicleId;
+  if (!id) return;
+  $("vehicle-select-dialog").close();
+  if (id === state.selected || !state.vehicles.some((vehicle) => vehicle.id === id)) return;
+  state.selected = id;
   state.vehicle = null;
   state.history = [];
   state.target = null;
   state.dirty = false;
   state.epoch += 1;
   text("command-status", "");
+  renderVehicles();
   renderVehicle();
   await refresh();
   schedulePoll();
@@ -912,5 +943,7 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
     .catch(() => toast("Offline setup is unavailable. DiCar still works while connected."));
 }
 restoreRefreshInterval();
+initializeGpsHistory();
+initializeVehicleMap();
 if (new URLSearchParams(location.search).get("demo") === "1") openDashboard(true);
 else if (hasSession()) openDashboard();

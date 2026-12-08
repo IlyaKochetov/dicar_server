@@ -10,10 +10,12 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/app-assets/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/app-assets/icons/icon-192.png">
-  <script src="/app-assets/v8/theme.js"></script>
-  <link rel="stylesheet" href="/app-assets/v8/vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="/app-assets/v8/app.css">
-  <script type="module" src="/app-assets/v8/app.js"></script>
+  <script src="/app-assets/v12/theme.js"></script>
+  <link rel="stylesheet" href="/app-assets/v12/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/app-assets/v12/vendor/leaflet.css">
+  <link rel="stylesheet" href="/app-assets/v12/app.css">
+  <script defer src="/app-assets/v12/vendor/leaflet.js"></script>
+  <script type="module" src="/app-assets/v12/app.js"></script>
   <title>DiCar Remote</title>
 </head>
 <body class="bg-body-tertiary">
@@ -23,7 +25,7 @@
     <main id="auth-main" class="row justify-content-center" tabindex="-1">
       <div class="col-12 col-sm-9 col-md-7 col-lg-5">
         <a class="d-inline-flex align-items-center gap-2 link-body-emphasis text-decoration-none mb-4" href="/">
-          <span class="brand-mark rounded-3 bg-primary text-white d-inline-flex align-items-center justify-content-center"><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#car"></use></svg></span>
+          <span class="brand-mark rounded-3 bg-primary text-white d-inline-flex align-items-center justify-content-center"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#car"></use></svg></span>
           <span class="fs-4 fw-bold">DiCar</span>
         </a>
         <section class="card shadow-sm" aria-labelledby="login-title">
@@ -50,7 +52,7 @@
             </div>
           </div>
         </section>
-        <button class="btn btn-link px-0 mt-2 install-trigger" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#download"></use></svg> Install DiCar</button>
+        <button class="btn btn-link px-0 mt-2 install-trigger" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#download"></use></svg> Install DiCar</button>
       </div>
     </main>
   </div>
@@ -59,14 +61,14 @@
     <header class="bg-body border-bottom">
       <div class="container navbar gap-2 px-3 py-2 py-lg-3">
         <a class="navbar-brand d-inline-flex gap-2 align-items-center fw-bold me-0" href="/" aria-label="DiCar home">
-          <span class="brand-mark rounded-3 bg-primary text-white d-inline-flex align-items-center justify-content-center"><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#car"></use></svg></span>DiCar
+          <span class="brand-mark rounded-3 bg-primary text-white d-inline-flex align-items-center justify-content-center"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#car"></use></svg></span>DiCar
         </a>
         <nav class="nav nav-pills nav-fill flex-nowrap col-12 col-lg-auto order-3 order-lg-0 gap-1" aria-label="Main navigation">
-          <button type="button" data-tab="overview" class="nav-link px-2 px-sm-3 active" aria-current="page"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#layout-dashboard"></use></svg>Overview</button>
-          <button type="button" data-tab="cards" class="nav-link px-2 px-sm-3"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#activity"></use></svg>Telemetry</button>
-          <button type="button" data-tab="server" class="nav-link px-2 px-sm-3"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#adjustments-horizontal"></use></svg>Manage</button>
+          <button type="button" data-tab="overview" class="nav-link px-2 px-sm-3 active" aria-current="page"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#layout-dashboard"></use></svg>Overview</button>
+          <button type="button" data-tab="cards" class="nav-link px-2 px-sm-3"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#activity"></use></svg>Telemetry</button>
+          <button type="button" data-tab="server" class="nav-link px-2 px-sm-3"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#adjustments-horizontal"></use></svg>Manage</button>
         </nav>
-        <button id="settings-button" type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#settings"></use></svg> Settings</button>
+        <button id="settings-button" type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#settings"></use></svg> Settings</button>
       </div>
     </header>
 
@@ -86,21 +88,22 @@
           </div>
         </div>
         <div class="d-flex align-items-center gap-2">
-          <label class="visually-hidden" for="vehicle-select">Vehicle</label>
           <div class="vehicle-selector d-flex flex-column">
-            <div class="d-flex align-items-center gap-2">
+            <button id="vehicle-select" type="button" class="btn btn-outline-secondary d-flex align-items-center gap-2 text-start" aria-haspopup="dialog" aria-label="Select vehicle" aria-describedby="vehicle-select-name" disabled>
+              <img id="vehicle-select-image" class="vehicle-thumbnail" alt="" hidden>
               <span id="vehicle-color-swatch" class="vehicle-swatch rounded-circle border flex-shrink-0" aria-hidden="true" hidden></span>
-              <select id="vehicle-select" class="form-select" disabled><option>No vehicle</option></select>
-            </div>
+              <span id="vehicle-select-name" class="text-truncate">No vehicle</span>
+              <span class="vehicle-selector-arrow flex-shrink-0 ms-auto" aria-hidden="true"></span>
+            </button>
             <small id="vehicle-model-label" class="text-body-secondary mt-1" hidden></small>
           </div>
-          <button id="refresh-button" type="button" class="btn btn-outline-secondary text-nowrap align-self-start" aria-label="Refresh vehicle status"><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#refresh"></use></svg><span class="d-none d-sm-inline ms-1">Refresh</span></button>
+          <button id="refresh-button" type="button" class="btn btn-outline-secondary text-nowrap align-self-start" aria-label="Refresh vehicle status"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#refresh"></use></svg><span class="d-none d-sm-inline ms-1">Refresh</span></button>
         </div>
       </header>
 
       <section id="empty-state" class="card" hidden>
         <div class="card-body p-4 p-sm-5 text-center">
-          <svg class="icon fs-2 text-primary mb-3" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#car"></use></svg>
+          <svg class="icon fs-2 text-primary mb-3" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#car"></use></svg>
           <h2 class="h4">No vehicle paired</h2>
           <p class="text-body-secondary">Start pairing on your head unit to see its telemetry here.</p>
           <button id="empty-pair" class="btn btn-primary" type="button">Pair a head unit</button>
@@ -118,7 +121,7 @@
           <div class="col-lg-7">
             <section class="card h-100" aria-labelledby="energy-title">
               <div class="card-body p-4">
-                <h2 class="h5 mb-4" id="energy-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#battery-charging"></use></svg>Battery &amp; range</h2>
+                <h2 class="h5 mb-4" id="energy-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#battery-charging"></use></svg>Battery &amp; range</h2>
                 <dl class="row gx-3 gy-3 mb-2">
                   <div class="col-6"><dt class="small text-body-secondary fw-normal">Battery level</dt><dd class="display-6 fw-semibold text-success-emphasis mb-0" id="battery-level">—</dd></div>
                   <div class="col-6 ps-3 border-start"><dt class="small text-body-secondary fw-normal">Electric range</dt><dd class="display-6 fw-semibold mb-0" id="range-value">—</dd></div>
@@ -131,7 +134,7 @@
           <div class="col-lg-5">
             <section class="card h-100" aria-labelledby="summaries-title">
               <div class="card-body p-4">
-                <h2 class="h5 mb-3" id="summaries-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#car"></use></svg>Vehicle status</h2>
+                <h2 class="h5 mb-3" id="summaries-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#car"></use></svg>Vehicle status</h2>
                 <dl class="list-group list-group-flush mb-0" id="summaries"></dl>
                 <p id="summaries-empty" class="small text-body-secondary mb-0" hidden>No vehicle status readings reported.</p>
               </div>
@@ -142,7 +145,7 @@
         <section class="card mb-4" aria-labelledby="trends-title">
           <div class="card-body p-4">
             <div class="d-flex align-items-baseline justify-content-between flex-wrap gap-2 mb-3">
-              <h2 class="h5 mb-0" id="trends-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#chart-line"></use></svg>Trends</h2>
+              <h2 class="h5 mb-0" id="trends-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#chart-line"></use></svg>Trends</h2>
               <span class="small text-body-secondary" id="trends-period">Current session</span>
             </div>
             <div id="trends" class="row row-cols-1 row-cols-md-3 g-3"></div>
@@ -152,25 +155,67 @@
 
         <section class="card" aria-labelledby="location-title">
           <div class="card-body p-4">
-            <div class="d-flex align-items-baseline justify-content-between flex-wrap gap-2 mb-3">
-              <h2 class="h5 mb-0" id="location-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#map-pin"></use></svg>Vehicle location</h2>
-              <span id="location-status" class="small text-body-secondary"></span>
-            </div>
+            <h2 class="h5 mb-3" id="location-title"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#map-pin"></use></svg>Vehicle location</h2>
+            <div id="location-map" class="location-map border rounded" role="region" aria-label="Map of vehicle location" hidden></div>
+            <p id="location-map-error" class="small text-body-secondary mt-2 mb-0" hidden>Map tiles are unavailable.</p>
             <p id="location-unavailable" class="small text-body-secondary mb-0"></p>
-            <div id="location-reading" hidden>
-              <dl class="row row-cols-1 row-cols-sm-3 gx-3 gy-2 mb-3">
-                <div class="col"><dt class="small text-body-secondary fw-normal">Coordinates</dt><dd class="mb-0 fw-semibold" id="location-coordinates"></dd></div>
-                <div class="col"><dt class="small text-body-secondary fw-normal">GPS accuracy</dt><dd class="mb-0 fw-semibold" id="location-accuracy"></dd></div>
-                <div class="col"><dt class="small text-body-secondary fw-normal">Observed</dt><dd class="mb-0 fw-semibold"><time id="location-observed"></time></dd></div>
-              </dl>
-              <div class="d-flex flex-wrap align-items-center gap-3">
-                <button id="location-map-toggle" class="btn btn-outline-secondary" type="button" aria-controls="location-map" aria-describedby="location-map-note" aria-expanded="false">Show map</button>
-                <p id="location-map-note" class="small text-body-secondary mb-0"></p>
-              </div>
-              <div class="ratio ratio-16x9 mt-3" id="location-map-container" hidden>
-                <iframe id="location-map" class="rounded border" title="Map of vehicle location" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+            <div id="location-reading" class="small text-body-secondary mt-2" hidden>
+              <div class="d-flex flex-wrap align-items-center column-gap-3 row-gap-2">
+                <span id="location-status"></span>
+                <span class="d-inline-flex align-items-center gap-2">
+                  <span id="location-coordinates" class="font-monospace text-body" aria-label="Coordinates"></span>
+                  <button id="location-copy" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Copy coordinates">Copy</button>
+                </span>
+                <span id="location-accuracy"></span>
+                <time id="location-observed"></time>
+                <button id="location-center" class="btn btn-link btn-sm p-0" type="button">Center on vehicle</button>
               </div>
             </div>
+            <section id="location-hotspots" class="border-top pt-3 mt-3" aria-labelledby="location-hotspots-title" hidden>
+              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <h3 id="location-hotspots-title" class="h6 mb-0">Hot spots</h3>
+                <label for="location-hotspots-days" class="visually-hidden">Hot spot period</label>
+                <select id="location-hotspots-days" class="form-select form-select-sm w-auto">
+                  <option value="1">Last 24 hours</option>
+                  <option value="7" selected>Last 7 days</option>
+                  <option value="30">Last 30 days</option>
+                </select>
+              </div>
+              <p id="location-hotspots-status" class="small text-body-secondary mb-2" role="status"></p>
+              <div id="location-hotspots-list" class="d-flex flex-wrap gap-2"></div>
+            </section>
+            <section id="gps-history" class="border-top mt-4 pt-3" aria-labelledby="gps-history-title" hidden>
+              <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div>
+                  <h3 id="gps-history-title" class="h6 mb-1">GPS history</h3>
+                  <p id="gps-history-status" class="small text-body-secondary mb-0"></p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button id="gps-replay-toggle" class="btn btn-primary" type="button" aria-controls="gps-replay" aria-expanded="false" hidden>Replay history</button>
+                  <button id="gps-history-toggle" class="btn btn-outline-secondary" type="button" aria-haspopup="dialog">Enable GPS history</button>
+                </div>
+              </div>
+              <div id="gps-replay" class="mt-3" hidden>
+                <form id="gps-replay-form" class="d-flex flex-wrap align-items-end gap-2 mb-2">
+                  <div><label class="form-label small mb-1" for="gps-replay-day">Date</label><input id="gps-replay-day" class="form-control" type="date" required></div>
+                  <button class="btn btn-outline-secondary" type="submit">Load positions</button>
+                </form>
+                <p id="gps-replay-status" class="small text-body-secondary mb-2" role="status"></p>
+                <div id="gps-replay-readings" hidden>
+                  <canvas id="gps-replay-track" class="gps-replay-track border rounded bg-body-tertiary" role="img" aria-label="Recorded GPS track"></canvas>
+                  <div class="d-flex align-items-center flex-wrap gap-3 mt-3">
+                    <button id="gps-replay-play" class="btn btn-outline-primary" type="button">Play</button>
+                    <label class="visually-hidden" for="gps-replay-position">Position in GPS history</label>
+                    <input id="gps-replay-position" class="form-range flex-fill w-auto" type="range" min="0" max="0" value="0">
+                    <time id="gps-replay-time" class="small text-body-secondary"></time>
+                  </div>
+                  <div class="d-flex justify-content-between flex-wrap gap-2 small mt-1">
+                    <span id="gps-replay-point" class="text-body-secondary"></span>
+                    <a id="gps-replay-map" target="_blank" rel="noopener noreferrer" hidden>Open point in OpenStreetMap</a>
+                  </div>
+                </div>
+              </div>
+            </section>
           </div>
         </section>
       </div>
@@ -184,7 +229,7 @@
           <div class="col-lg-6 vstack gap-4">
             <section class="card" aria-labelledby="battery-title">
               <div class="card-body p-4">
-                <h2 id="battery-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#battery-charging"></use></svg>Battery &amp; charging</h2>
+                <h2 id="battery-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#battery-charging"></use></svg>Battery &amp; charging</h2>
                 <dl id="battery-heroes" class="d-flex flex-wrap gap-4 mb-3"></dl>
                 <div id="battery-bars"></div><dl class="list-group list-group-flush mb-0" id="battery-metrics"></dl>
               </div>
@@ -192,13 +237,13 @@
             <section class="card" aria-labelledby="climate-title">
               <div class="card-body p-4">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                  <h2 id="climate-title" class="h5 mb-0"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#temperature"></use></svg>Climate</h2>
-                  <button id="climate-power" type="button" class="btn btn-outline-primary" aria-label="Turn climate on" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#power"></use></svg></button>
+                  <h2 id="climate-title" class="h5 mb-0"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#temperature"></use></svg>Climate</h2>
+                  <button id="climate-power" type="button" class="btn btn-outline-primary" aria-label="Turn climate on" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#power"></use></svg></button>
                 </div>
                 <div id="climate-target" class="bg-body-tertiary border rounded p-3 text-center d-flex justify-content-center gap-3 align-items-center mb-3" hidden>
-                  <button id="temp-minus" type="button" class="btn btn-outline-secondary" aria-label="Decrease driver temperature" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#minus"></use></svg></button>
+                  <button id="temp-minus" type="button" class="btn btn-outline-secondary" aria-label="Decrease driver temperature" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#minus"></use></svg></button>
                   <div><label class="small text-body-secondary d-block" for="target-temperature">Driver target</label><output id="target-temperature" class="fs-4 fw-semibold">—</output></div>
-                  <button id="temp-plus" type="button" class="btn btn-outline-secondary" aria-label="Increase driver temperature" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#plus"></use></svg></button>
+                  <button id="temp-plus" type="button" class="btn btn-outline-secondary" aria-label="Increase driver temperature" disabled><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#plus"></use></svg></button>
                 </div>
                 <div id="climate-actions" class="d-flex flex-wrap gap-2 mb-2" hidden><button id="auto-button" class="btn btn-outline-secondary" type="button" aria-pressed="false" disabled>Auto climate</button><button id="temperature-apply" class="btn btn-primary" type="button" disabled>Set temperature</button></div>
                 <p id="control-reason" class="small text-body-secondary mb-2"></p><p id="command-status" class="small text-primary-emphasis mb-2" role="status"></p>
@@ -209,20 +254,20 @@
           <div class="col-lg-6 vstack gap-4">
             <section class="card" aria-labelledby="powertrain-title">
               <div class="card-body p-4">
-                <h2 id="powertrain-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#bolt"></use></svg>Driving &amp; powertrain</h2>
+                <h2 id="powertrain-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#bolt"></use></svg>Driving &amp; powertrain</h2>
                 <dl id="powertrain-heroes" class="d-flex flex-wrap gap-4 mb-3"></dl><div id="pedal-bars"></div>
                 <dl class="list-group list-group-flush mb-0" id="powertrain-metrics"></dl><p id="powertrain-empty" class="small text-body-secondary mb-0" hidden>No driving readings reported.</p>
               </div>
             </section>
             <section class="card" id="body-panel" aria-labelledby="body-title" hidden>
               <div class="card-body p-4">
-                <h2 id="body-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#shield"></use></svg>Body &amp; safety</h2>
+                <h2 id="body-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#shield"></use></svg>Body &amp; safety</h2>
                 <div id="tyre-grid" class="row row-cols-2 g-2 mb-3"></div><dl class="list-group list-group-flush mb-0" id="body-metrics"></dl>
                 <details id="radar-details" class="mt-3" hidden><summary class="fw-semibold">Parking radar sensors</summary><dl class="list-group list-group-flush mt-2 mb-0" id="radar-metrics"></dl></details>
               </div>
             </section>
             <section class="card" id="other-panel" aria-labelledby="other-title" hidden>
-              <div class="card-body p-4"><h2 id="other-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#route"></use></svg>Trip &amp; environment</h2><dl class="list-group list-group-flush mb-0" id="other-metrics"></dl></div>
+              <div class="card-body p-4"><h2 id="other-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#route"></use></svg>Trip &amp; environment</h2><dl class="list-group list-group-flush mb-0" id="other-metrics"></dl></div>
             </section>
           </div>
         </div>
@@ -235,13 +280,14 @@
               <div class="card-body p-4">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                   <h2 id="vehicle-profile-heading" class="h5 mb-0">Vehicle profile</h2>
-                  <button id="vehicle-profile-edit" class="btn btn-outline-primary" type="button" disabled><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#pencil"></use></svg>Edit profile</button>
+                  <button id="vehicle-profile-edit" class="btn btn-outline-primary" type="button" disabled><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#pencil"></use></svg>Edit profile</button>
                 </div>
+                <img id="paired-vehicle-image" class="vehicle-preview mx-auto mb-2" alt="" hidden>
                 <dl class="list-group list-group-flush mb-0">
                   <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Name</dt><dd class="mb-0 fw-semibold text-end text-break" id="paired-name">—</dd></div>
                   <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Make and model</dt><dd class="mb-0 fw-semibold text-end" id="paired-model">—</dd></div>
                   <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Model year</dt><dd class="mb-0 fw-semibold text-end" id="paired-year">—</dd></div>
-                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Color</dt><dd class="mb-0 fw-semibold text-end" id="paired-color">—</dd></div>
+                  <div class="list-group-item p-0 py-2 d-flex justify-content-between gap-3"><dt class="fw-normal text-body-secondary">Color</dt><dd class="d-flex align-items-center gap-2 mb-0 fw-semibold text-end"><span id="paired-color-swatch" class="vehicle-swatch rounded-circle border flex-shrink-0" aria-hidden="true" hidden></span><span id="paired-color">—</span></dd></div>
                 </dl>
               </div>
             </section>
@@ -262,7 +308,7 @@
           <div class="col-lg-5 vstack gap-4">
             <section class="card" aria-labelledby="pairing-title">
               <div class="card-body p-4">
-                <h2 id="pairing-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#qrcode"></use></svg>Head unit pairing</h2>
+                <h2 id="pairing-title" class="h5 mb-3"><svg class="icon text-primary me-2" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#qrcode"></use></svg>Head unit pairing</h2>
                 <p class="text-body-secondary" id="pairing-summary">No vehicle paired. Start pairing on your head unit, then claim its code here.</p>
                 <button id="pair-open" class="btn btn-primary" type="button">Pair a head unit</button>
               </div>
@@ -284,28 +330,51 @@
     </main>
   </div>
 
+  <dialog id="gps-history-dialog" aria-labelledby="gps-history-dialog-title" class="p-0 bg-body text-body border rounded-3 shadow">
+    <header class="modal-header">
+      <h2 id="gps-history-dialog-title" class="h5 mb-0"></h2>
+    </header>
+    <div class="modal-body">
+      <p id="gps-history-dialog-copy"></p>
+      <p id="gps-history-dialog-status" class="small text-danger mb-0" role="status"></p>
+    </div>
+    <footer class="modal-footer gap-2">
+      <button class="btn btn-outline-secondary dialog-close" type="button">Cancel</button>
+      <button id="gps-history-apply" class="btn btn-primary" type="button"></button>
+    </footer>
+  </dialog>
+
   <dialog id="settings-dialog" aria-labelledby="settings-title" class="p-0 bg-body text-body border rounded-3 shadow">
     <header class="modal-header gap-3">
       <h2 id="settings-title" class="h5 mb-0">Settings</h2>
-      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#x"></use></svg></button>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
     </header>
     <div class="modal-body vstack gap-3">
       <div><label class="form-label" for="settings-theme">Appearance</label><select class="form-select" id="settings-theme" data-theme-select><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
       <div><label class="form-label" for="refresh-interval">Refresh interval</label><select class="form-select" id="refresh-interval"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select></div>
     </div>
     <footer class="modal-footer gap-2">
-      <button class="btn btn-outline-secondary install-trigger" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#download"></use></svg>Install DiCar</button>
+      <button class="btn btn-outline-secondary install-trigger" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#download"></use></svg>Install DiCar</button>
       <button id="logout-button" class="btn btn-outline-secondary" type="button">Sign out</button>
     </footer>
+  </dialog>
+
+  <dialog id="vehicle-select-dialog" aria-labelledby="vehicle-select-title" class="p-0 bg-body text-body border rounded-3 shadow">
+    <header class="modal-header gap-3">
+      <h2 id="vehicle-select-title" class="h5 mb-0">Select vehicle</h2>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close vehicle selection"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
+    </header>
+    <div class="modal-body"><div id="vehicle-select-options" class="list-group"></div></div>
   </dialog>
 
   <dialog id="vehicle-profile-dialog" aria-labelledby="vehicle-profile-title" class="p-0 bg-body text-body border rounded-3 shadow">
     <header class="modal-header gap-3">
       <h2 id="vehicle-profile-title" class="h5 mb-0">Edit vehicle profile</h2>
-      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close vehicle profile"><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#x"></use></svg></button>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close vehicle profile"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
     </header>
     <form id="vehicle-profile-form">
       <div class="modal-body vstack gap-3">
+        <img id="vehicle-profile-preview" class="vehicle-preview mx-auto" alt="" hidden>
         <div><label class="form-label" for="vehicle-name">Name</label><input id="vehicle-name" name="display_name" class="form-control" type="text" maxlength="80" required></div>
         <div>
           <label class="form-label" for="vehicle-model">Make and model</label>
@@ -313,7 +382,14 @@
           <p id="vehicle-model-status" class="form-text mb-0" role="status" hidden></p>
         </div>
         <div><label class="form-label" for="vehicle-year">Model year</label><input id="vehicle-year" name="model_year" class="form-control" type="number" min="1900" max="2100" step="1" inputmode="numeric" placeholder="Unassigned"></div>
-        <div>
+        <div id="vehicle-paint-controls" hidden>
+          <label class="form-label" for="vehicle-paint">Factory color</label>
+          <div class="d-flex align-items-center gap-2">
+            <select id="vehicle-paint" name="paint_id" class="form-select"></select>
+            <span id="vehicle-paint-swatch" class="vehicle-swatch rounded-circle border flex-shrink-0" aria-hidden="true" hidden></span>
+          </div>
+        </div>
+        <div id="vehicle-custom-color">
           <label class="form-label" for="vehicle-color">Color</label>
           <div class="d-flex gap-2">
             <input id="vehicle-color" name="color" class="form-control" type="text" pattern="#[0-9A-Fa-f]{6}" maxlength="7" placeholder="#2e6f95" autocomplete="off" spellcheck="false">
@@ -329,7 +405,7 @@
   <dialog id="server-confirm" aria-labelledby="server-confirm-title" class="p-0 bg-body text-body border rounded-3 shadow">
     <header class="modal-header gap-3">
       <h2 id="server-confirm-title" class="h5 mb-0"></h2>
-      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Cancel change"><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#x"></use></svg></button>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Cancel change"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
     </header>
     <div class="modal-body"><p id="server-confirm-note" class="mb-0 text-body-secondary"></p><p id="server-confirm-status" class="small text-danger mt-2 mb-0" role="status"></p></div>
     <footer class="modal-footer gap-2"><button class="btn btn-outline-secondary dialog-close" type="button">Cancel</button><button id="server-confirm-apply" class="btn btn-primary" type="button">Confirm</button></footer>
@@ -338,12 +414,12 @@
   <dialog id="pair-dialog" aria-labelledby="pair-title" class="p-0 bg-body text-body border rounded-3 shadow">
     <header class="modal-header gap-3">
       <h2 id="pair-title" class="h5 mb-0">Pair a head unit</h2>
-      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close pairing"><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#x"></use></svg></button>
+      <button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close pairing"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button>
     </header>
     <div class="modal-body">
       <p class="text-body-secondary mb-3">Open pairing on your head unit. Scan the QR code or use the pairing link it displays.</p>
       <div class="d-flex flex-wrap gap-2 mb-3">
-        <button id="scan-button" class="btn btn-outline-secondary" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#qrcode"></use></svg>Scan with camera</button>
+        <button id="scan-button" class="btn btn-outline-secondary" type="button"><svg class="icon me-1" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#qrcode"></use></svg>Scan with camera</button>
         <button id="qr-upload-button" class="btn btn-outline-secondary" type="button">Upload image</button>
         <button id="qr-paste-button" class="btn btn-outline-secondary" type="button">Paste image</button>
       </div>
@@ -362,7 +438,7 @@
   </dialog>
 
   <dialog id="install-dialog" aria-labelledby="install-title" class="p-0 bg-body text-body border rounded-3 shadow">
-    <header class="modal-header gap-3"><h2 id="install-title" class="h5 mb-0">Install DiCar</h2><button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close installation instructions"><svg class="icon" aria-hidden="true"><use href="/app-assets/v8/vendor/tabler-icons.svg#x"></use></svg></button></header>
+    <header class="modal-header gap-3"><h2 id="install-title" class="h5 mb-0">Install DiCar</h2><button class="btn btn-outline-secondary ms-auto dialog-close" type="button" aria-label="Close installation instructions"><svg class="icon" aria-hidden="true"><use href="/app-assets/v12/vendor/tabler-icons.svg#x"></use></svg></button></header>
     <div class="modal-body">
       <p>On iPhone or iPad, open DiCar in Safari. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</p>
       <p class="mb-0">On Android, use your browser’s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>

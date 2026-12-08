@@ -1,8 +1,12 @@
+import json
+import time
 from types import SimpleNamespace
 
-from conftest import authorization, login
+from conftest import authorization, login, pair
 
 from dicar_server.cli import run
+from dicar_server.db.models import VehicleGpsPosition
+from dicar_server.models.protocol import utc
 
 
 def configure(monkeypatch, app, email, password):
@@ -37,3 +41,30 @@ def test_password_recovery_revokes_existing_session(client, app, monkeypatch):
         "/v1/auth/login", json={"email": "owner@example.org", "password": "replacement-password-123"}
     )
     assert response.status_code == 200
+
+
+def test_owner_export_includes_old_gps_fixes(client, app, monkeypatch, capsys):
+    headers = authorization(login(client)["access_token"])
+    archived = pair(client, headers)["vehicle_id"]
+    empty = pair(client, headers)["vehicle_id"]
+    observed = int(time.time()) - 31 * 86400
+
+    async def seed_archive():
+        async with app.state.sessions() as db:
+            db.add_all(
+                VehicleGpsPosition(
+                    vehicle_id=archived, observed_at=stamp, latitude_deg=0, longitude_deg=1
+                )
+                for stamp in (observed, observed + 10)
+            )
+            await db.commit()
+
+    client.portal.call(seed_archive)
+    configure(monkeypatch, app, "owner@example.org", "unused-password-123")
+    client.portal.call(run, SimpleNamespace(action="export-owner"))
+    result = json.loads(capsys.readouterr().out)
+    archives = {vehicle["id"]: vehicle["gps_history"] for vehicle in result["vehicles"]}
+    assert [point["observed_at"] for point in archives[archived]] == [
+        utc(observed), utc(observed + 10)
+    ]
+    assert archives[empty] == []

@@ -37,9 +37,11 @@ class Vehicle(Base):
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     display_name: Mapped[str] = mapped_column(String(80), default="My vehicle")
     color: Mapped[str | None] = mapped_column(String(7))
+    paint_id: Mapped[str | None] = mapped_column(String(64))
     model_id: Mapped[str | None] = mapped_column(String(64))
     model_year: Mapped[int | None]
     extended_sharing_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
+    gps_history_since: Mapped[float | None] = mapped_column(Float)
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
     last_seen_at: Mapped[float | None] = mapped_column(Float)
     revoked_at: Mapped[float | None] = mapped_column(Float)
@@ -72,6 +74,17 @@ class VehicleState(Base):
     snapshot: Mapped[dict] = mapped_column(JSON)
     observed_at: Mapped[float] = mapped_column(Float)
     received_at: Mapped[float] = mapped_column(Float)
+
+
+class VehicleGpsPosition(Base):
+    __tablename__ = "vehicle_gps_positions"
+    vehicle_id: Mapped[str] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="CASCADE"), primary_key=True
+    )
+    observed_at: Mapped[float] = mapped_column(Float, primary_key=True)
+    latitude_deg: Mapped[float] = mapped_column(Float)
+    longitude_deg: Mapped[float] = mapped_column(Float)
+    accuracy_m: Mapped[float | None] = mapped_column(Float)
 
 
 class Command(Base):

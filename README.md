@@ -12,7 +12,7 @@ Deploy with `deploy/docker-compose.yml` after configuring `deploy/.env` from the
 
 Validation includes Python contract, integration, security and operator CLI tests, plus JavaScript session and vehicle-model tests. CI builds the image, checks packaged PWA assets and exercises actual HTTP/WebSocket pairing, telemetry, commands and credential revocation on disposable SQLite and PostgreSQL stacks. `server/tests/container_smoke.py` is only for disposable test databases: it creates a test owner.
 
-Constraints: exactly one API process; public registration/invitations are disabled. The head-unit app must implement and validate vehicle integration, local physical safety checks and the independent [GPS and hardware sharing opt-ins](docs/protocol-v1.md#optional-gps-and-hardware-sharing). The server retains only the latest snapshot.
+Constraints: exactly one API process; public registration/invitations are disabled. The head-unit app must implement and validate vehicle integration, local physical safety checks and the independent [GPS and hardware sharing opt-ins](docs/protocol-v1.md#optional-gps-and-hardware-sharing). The server retains the latest snapshot and offers a separate [opt-in GPS archive](docs/protocol-v1.md#gps-history).
 
 ## Mobile web app
 

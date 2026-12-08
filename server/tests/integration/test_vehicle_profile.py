@@ -14,15 +14,15 @@ def test_catalog_contains_supplied_series_and_international_aliases(client):
     assert response.status_code == 200
     models = response.json()
     assert {model["series"] for model in models} == {"dynasty", "ocean", "other"}
-    assert len({model["id"] for model in models}) == len(models) == 50
+    assert len({model["id"] for model in models}) == len(models) == 51
     yuan = next(model for model in models if model["id"] == "byd_yuan_plus")
-    assert yuan == {
+    assert {key: value for key, value in yuan.items() if key != "paints"} == {
         "id": "byd_yuan_plus",
         "brand": "BYD",
         "series": "dynasty",
         "name": "Yuan Plus",
         "name_zh": "元 PLUS",
-        "aliases": ["Atto 3", "Atto 3 EVO"],
+        "aliases": ["Atto 3"],
         "body_type": "suv",
         "powertrains": ["BEV"],
         "generation": None,
@@ -57,6 +57,53 @@ def test_owner_can_edit_and_clear_vehicle_profile(client, paired_vehicle):
     assert cleared.status_code == 200
     assert cleared.json() == {**profile, "color": None, "model_id": None, "model": None}
     assert client.patch(path, headers=headers, json={"model_year": None}).json()["model_year"] is None
+
+
+def test_catalog_paints_reference_available_images(client):
+    models = {model["id"]: model for model in client.get("/v1/vehicle-models").json()}
+    assert {paint["name"] for paint in models["byd_atto_3_evo"]["paints"]} == {
+        "Iris Blue", "Atlantis Blue", "Ruby Red", "Skiing White", "Time Grey", "Obsidian Black",
+    }
+    touring = models["byd_seal_06_touring"]["paints"]
+    white = next(paint for paint in touring if paint["id"] == "polar_white")
+    assert white["image"].endswith("seal_06_touring/polar_white.webp")
+    assert models["byd_seal_06"]["paints"] == []
+    assert len(models["byd_han"]["paints"]) == 4
+    assert len(models["byd_seal_06_gt"]["paints"]) == 6
+    assert models["byd_qin"]["paints"] == []
+    images = [paint["image"] for model in models.values() for paint in model["paints"]
+              if paint["image"]]
+    assert len(set(images)) == len(images) == 47
+    for image in images:
+        response = client.get(image)
+        assert response.status_code == 200, image
+        assert response.headers["content-type"] == "image/webp"
+
+
+def test_factory_paint_survives_reload_and_respects_profile_updates(client, paired_vehicle):
+    headers, path, _ = paired_vehicle
+    response = client.patch(path, headers=headers, json={
+        "model_id": "byd_dolphin_g_dmi", "paint_id": "oxford_white",
+    })
+    assert response.status_code == 200
+    assert response.json()["color"] == "#f3f3ef"
+    assert client.get(path, headers=headers).json()["paint_id"] == "oxford_white"
+    assert client.get("/v1/vehicles", headers=headers).json()[0]["paint_id"] == "oxford_white"
+
+    response = client.patch(path, headers=headers, json={"paint_id": "skiing_white"})
+    assert response.json()["color"] == "#f3f3ef"
+    assert response.json()["paint_id"] == "skiing_white"
+    for invalid in ({"paint_id": "ruby_red"}, {"paint_id": "skiing_white", "color": "#191b1e"}):
+        assert client.patch(path, headers=headers, json=invalid).status_code == 422
+    assert client.patch(path, headers=headers, json={"model_year": 2026}).json()["paint_id"] == "skiing_white"
+
+    response = client.patch(path, headers=headers, json={"color": "#123456"})
+    assert response.json()["paint_id"] is None
+    assert response.json()["color"] == "#123456"
+    assert client.patch(path, headers=headers, json={"paint_id": "oxford_white"}).status_code == 200
+    response = client.patch(path, headers=headers, json={"model_id": "byd_dolphin"})
+    assert response.json()["paint_id"] is None
+    assert response.json()["color"] == "#f3f3ef"
 
 
 def test_profile_validation_and_owner_scope(client, paired_vehicle):

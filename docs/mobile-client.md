@@ -32,12 +32,22 @@ Android integration or vehicle-local safety checks.
 - **Overview** shows battery level, electric range, charging and vehicle status.
   Trends use up to 60 distinct observations from the
   current browser session for the selected vehicle.
-- **Vehicle location** on Overview shows coordinates, accuracy, and the fix time
-  when the head unit shares GPS. Enable **Share GPS position** and grant Android
-  location permission on the head unit. Choose **Show map** to display the marker
-  in an [OpenStreetMap embed](https://wiki.openstreetmap.org/wiki/Export_tab#Embeddable_HTML).
-  The map receives the coordinates while open. Older or offline fixes appear as
-  **Last known position**.
+- **Vehicle location** on Overview opens the map when it has a GPS fix or a saved
+  hot spot. Enable **Share GPS position** and grant Android location permission on
+  the head unit. Coordinates, accuracy, and fix time appear beneath the map. Use
+  **Copy** to copy coordinates. Older or offline fixes are labeled **Last known
+  position**. The browser requests map tiles for the viewed area and draws
+  precise markers locally. [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/)
+- **Hot spots** uses the GPS archive to show the places with the most estimated
+  stopped time during the selected period. Orange markers indicate hot spots.
+  Select a result to center the map on it. Gaps in GPS reporting are excluded,
+  so a stop can be undercounted when the head unit sleeps.
+- Under **Vehicle location → GPS history**, enable recording after the head unit
+  starts sharing GPS. Choose **Replay history**, pick a date, and use **Play**
+  or the position slider to follow the saved track. The trace is drawn in the
+  browser. **Open point in OpenStreetMap** sends only the selected point when
+  clicked. History is kept until the archive is cleared. **Disable and delete
+  history** stops recording and clears the archive.
 - **Telemetry** groups driving and powertrain, battery and charging, climate, body and
   safety, and other vehicle data. Rows show field quality where it is reported.
   Optional rows appear when the head unit reports them. The current Android

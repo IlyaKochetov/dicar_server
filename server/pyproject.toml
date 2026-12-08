@@ -24,7 +24,7 @@ dicar-admin = "dicar_server.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-dicar_server = ["web/*", "web/icons/*", "web/vendor/*"]
+dicar_server = ["web/*", "web/icons/*", "web/vendor/*", "web/vehicles/byd/*/*.webp"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

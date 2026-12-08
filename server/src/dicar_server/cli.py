@@ -2,8 +2,10 @@ import argparse
 import asyncio
 import getpass
 import json
+import time
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from dicar_server.config import Settings
 from dicar_server.db.models import (
@@ -18,6 +20,27 @@ from dicar_server.db.models import (
 )
 from dicar_server.db.session import database
 from dicar_server.security.auth import passwords
+from dicar_server.services.gps_history import gps_positions
+
+
+async def export_owner(db: AsyncSession, user: User) -> None:
+    vehicles = await db.scalars(select(Vehicle).where(Vehicle.owner_id == user.id))
+    print(f'{{"email": {json.dumps(user.email)}, "vehicles": [')
+    for index, vehicle in enumerate(vehicles):
+        state = await db.get(VehicleState, vehicle.id)
+        metadata = {
+            "id": vehicle.id,
+            "display_name": vehicle.display_name,
+            "state": state.snapshot if state else None,
+        }
+        separator = "," if index else ""
+        print(separator + json.dumps(metadata).removesuffix("}") + ', "gps_history": [')
+        separator = ""
+        async for point in gps_positions(db, vehicle.id):
+            print(separator + json.dumps(point))
+            separator = ","
+        print("]}")
+    print("]}")
 
 
 async def run(args):
@@ -44,8 +67,6 @@ async def run(args):
                     db.add(user)
                 else:
                     user.password_hash = passwords.hash(password)
-                    import time
-
                     await db.execute(
                         update(UserSession)
                         .where(UserSession.user_id == user.id)
@@ -56,20 +77,7 @@ async def run(args):
             elif not user:
                 raise SystemExit("Owner not found")
             elif args.action == "export-owner":
-                vehicles = (
-                    await db.scalars(select(Vehicle).where(Vehicle.owner_id == user.id))
-                ).all()
-                result = {"email": user.email, "vehicles": []}
-                for vehicle in vehicles:
-                    state = await db.get(VehicleState, vehicle.id)
-                    result["vehicles"].append(
-                        {
-                            "id": vehicle.id,
-                            "display_name": vehicle.display_name,
-                            "state": state.snapshot if state else None,
-                        }
-                    )
-                print(json.dumps(result, indent=2))
+                await export_owner(db, user)
             elif args.action == "delete-owner":
                 if input("Type DELETE to permanently remove owner data: ") != "DELETE":
                     raise SystemExit("Cancelled")

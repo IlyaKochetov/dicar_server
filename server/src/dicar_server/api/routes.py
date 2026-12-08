@@ -4,8 +4,9 @@ import time
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.security import HTTPBearer
+from pydantic import AwareDatetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
@@ -29,6 +30,9 @@ from dicar_server.models.protocol import (
     Confirm,
     Credentials,
     DeviceCredential,
+    GpsHistory,
+    GpsHistorySetting,
+    GpsHotspot,
     PairedVehicle,
     PairingCancelled,
     PairingClaimed,
@@ -57,6 +61,12 @@ from dicar_server.security.auth import (
     token,
     verify_password,
 )
+from dicar_server.services.gps_history import (
+    GPS_QUERY_MAX_SECONDS,
+    disable_gps_history,
+    gps_positions,
+)
+from dicar_server.services.gps_hotspots import gps_hotspots
 from dicar_server.services.state import shared_state, snapshot
 
 router = APIRouter()
@@ -123,6 +133,7 @@ async def discovery(request: Request):
             "pairing",
             "mobile_ws",
             *sorted(HEAD_UNIT_FIELDS),
+            "gps_history",
         ],
         "registration_mode": "disabled",
     }
@@ -357,6 +368,7 @@ def profile_view(record: Vehicle) -> VehicleProfile:
     return VehicleProfile(
         display_name=record.display_name,
         color=record.color,
+        paint_id=record.paint_id,
         model_id=record.model_id,
         model_year=record.model_year,
         model=MODELS_BY_ID.get(record.model_id or ""),
@@ -391,6 +403,7 @@ async def vehicle(vehicle_id: UUID, request: Request, who=Depends(identity), db=
         "last_seen_at": utc(record.last_seen_at),
         "protocol_version": 1,
         "extended_sharing_enabled": record.extended_sharing_enabled,
+        "gps_history_enabled": record.gps_history_since is not None,
         "capabilities": car.capabilities.model_dump() if car else None,
         **await snapshot(request.app, db, record.id),
     }
@@ -410,7 +423,7 @@ async def update_vehicle_profile(
     async with lock:
         await db.rollback()
         record = await owned(db, vid, owner_id)
-        for field, value in body.model_dump(exclude_unset=True).items():
+        for field, value in vehicle_profile_changes(record, body).items():
             setattr(record, field, value)
         if db.is_modified(record):
             audit(db, "owner", owner_id, "vehicle_profile_updated", vid)
@@ -418,10 +431,95 @@ async def update_vehicle_profile(
         return profile_view(record)
 
 
+def vehicle_profile_changes(record: Vehicle, body: VehicleProfileUpdate) -> dict:
+    changes = body.model_dump(exclude_unset=True)
+    model_id = changes.get("model_id", record.model_id)
+    if paint_id := changes.get("paint_id"):
+        model = MODELS_BY_ID.get(model_id or "")
+        paint = model.paint(paint_id) if model else None
+        if paint is None:
+            raise HTTPException(422, "unknown_vehicle_paint")
+        if changes.get("color", paint.hex) != paint.hex:
+            raise HTTPException(422, "vehicle_paint_color_mismatch")
+        changes["color"] = paint.hex
+    elif "color" in changes or model_id != record.model_id:
+        changes["paint_id"] = None
+    return changes
+
+
 @router.get("/v1/vehicles/{vehicle_id}/state", response_model=Snapshot)
 async def state(vehicle_id: UUID, request: Request, who=Depends(identity), db=Depends(session)):
     await owned(db, str(vehicle_id), who[0].id)
     return await snapshot(request.app, db, str(vehicle_id), include_head_unit_telemetry=True)
+
+
+def gps_history_bounds(start: AwareDatetime | None, end: AwareDatetime | None) -> tuple[float, float]:
+    if start is None and end is None:
+        now = time.time()
+        return now - 86400, now
+    if start is None or end is None:
+        raise HTTPException(422, "invalid_gps_history_range")
+    lower, upper = start.timestamp(), end.timestamp()
+    if not 0 < upper - lower <= GPS_QUERY_MAX_SECONDS:
+        raise HTTPException(422, "invalid_gps_history_range")
+    return lower, upper
+
+
+@router.get("/v1/vehicles/{vehicle_id}/gps-history", response_model=GpsHistory)
+async def gps_history(
+    vehicle_id: UUID,
+    start: AwareDatetime | None = None,
+    end: AwareDatetime | None = None,
+    who=Depends(identity),
+    db=Depends(session),
+):
+    vehicle = await owned(db, str(vehicle_id), who[0].id)
+    bounds = gps_history_bounds(start, end)
+    enabled = vehicle.gps_history_since is not None
+    points = [point async for point in gps_positions(db, vehicle.id, bounds)] if enabled else []
+    return {"enabled": enabled, "points": points}
+
+
+@router.put("/v1/vehicles/{vehicle_id}/gps-history", response_model=GpsHistorySetting)
+async def update_gps_history(
+    vehicle_id: UUID,
+    body: GpsHistorySetting,
+    request: Request,
+    who=Depends(identity),
+    db=Depends(session),
+):
+    vid, owner_id = str(vehicle_id), who[0].id
+    await owned(db, vid, owner_id)
+    async with request.app.state.registry.locks.setdefault(vid, asyncio.Lock()):
+        await db.rollback()
+        vehicle = await owned(db, vid, owner_id)
+        if body.enabled and vehicle.gps_history_since is None:
+            latest = await db.get(VehicleState, vid)
+            if not latest or "gps_position" not in latest.snapshot:
+                raise HTTPException(409, "gps_sharing_required")
+            vehicle.gps_history_since = time.time()
+            audit(db, "owner", owner_id, "gps_history_enabled", vid)
+        elif not body.enabled and vehicle.gps_history_since is not None:
+            await disable_gps_history(db, vehicle)
+            audit(db, "owner", owner_id, "gps_history_disabled", vid)
+        await db.commit()
+    return body
+
+
+@router.get("/v1/vehicles/{vehicle_id}/gps-hotspots", response_model=list[GpsHotspot])
+async def vehicle_gps_hotspots(
+    vehicle_id: UUID,
+    request: Request,
+    days: int = Query(7, ge=1, le=30),
+    who=Depends(identity),
+    db=Depends(session),
+):
+    vehicle = await owned(db, str(vehicle_id), who[0].id)
+    if vehicle.gps_history_since is None:
+        return []
+    request.app.state.limiter.check("gps-hotspots:" + vehicle.id, 12)
+    end = time.time()
+    return await gps_hotspots(db, vehicle.id, (end - days * 86400, end))
 
 
 @router.delete("/v1/vehicles/{vehicle_id}", status_code=204)
@@ -439,6 +537,7 @@ async def unpair(vehicle_id: UUID, request: Request, who=Depends(identity), db=D
             .values(revoked_at=time.time())
         )
         await db.execute(delete(VehicleState).where(VehicleState.vehicle_id == vid))
+        await disable_gps_history(db, record)
         await db.execute(
             update(Command)
             .where(Command.vehicle_id == vid, Command.status.in_(["accepted", "delivered"]))

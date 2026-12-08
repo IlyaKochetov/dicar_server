@@ -15,3 +15,10 @@ Source: https://github.com/tabler/tabler-icons/releases/tag/v3.55.0
 Package: https://registry.npmjs.org/@tabler/icons/-/icons-3.55.0.tgz
 Package integrity: sha512-ngGMQcduaI9os/6YY7tcWaJamGBNSwZXdpPtfuqw+zV42//tb1JFMZNqJoFeXnLQU9EwHqX9UfR9vxUodNKZkg==
 Selected icons/outline SVG paths are bundled with their stroke attributes into a local sprite.
+
+Leaflet 1.9.4 (BSD-2-Clause)
+Source: https://github.com/Leaflet/Leaflet/releases/tag/v1.9.4
+Package: https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz
+Package integrity: sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==
+Compiled JS and CSS copied from dist. The JS source map reference is omitted,
+and the inline empty tile image is served as leaflet-empty.gif under the app CSP.

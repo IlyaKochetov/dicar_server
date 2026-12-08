@@ -116,21 +116,26 @@ Errors use `{"error":{"code":"machine_code"}}`. Validation errors omit submitted
 `GET /v1/vehicle-models` returns the BYD model catalog, including Chinese names and
 international aliases. Each entry has a stable model ID. Catalog values describe
 the model, and the owner sets the year of their individual vehicle separately.
+Each model's `paints` array lists factory paint IDs, names, approximate hex
+swatches, and same-origin image paths where available.
 
 ```http
 PATCH /v1/vehicles/{vehicle_id}
 Authorization: Bearer <owner access token>
 Content-Type: application/json
 
-{"display_name":"Road trip car","color":"#2e6f95","model_id":"byd_yuan_plus","model_year":2024}
+{"display_name":"Road trip car","model_id":"byd_atto_3_evo","model_year":2026,"paint_id":"iris_blue"}
 ```
 
 The update returns the saved profile and its resolved catalog entry in `model`.
-Vehicle list and detail responses also include these fields. Omitted fields keep
-their existing values. Send `null` to clear the color, model, or year. The name
-is trimmed and required when supplied (1–80 characters). Colors use six-digit
-hex RGB and years are integers from 1900 to 2100. Profiles require the vehicle's
-owner credentials and can be edited while the head unit is offline.
+Vehicle list and detail responses also include these fields. The server derives
+`color` from `paint_id` for the selected model. A custom `color` uses six-digit
+hex RGB and clears `paint_id` when sent on its own. Changing the model clears
+the previous paint ID unless the request supplies a paint for the new model.
+Send `null` to clear the color, paint ID, model, or year. The name is trimmed
+and required when supplied (1–80 characters). Years are integers from 1900 to
+2100. Profiles require owner credentials and can be edited while the head unit
+is offline.
 
 ## Full state catalog and privacy
 
@@ -138,7 +143,7 @@ The REST response example above shows selected state fields for readability. Act
 
 Wheel/window members are `fl`, `fr`, `rl`, `rr`; door members also include `hood` and `trunk` (true means open). Window positions are 0–100 percent. Radar exposes raw obstacle levels 0–6 and 14 (clear), not distances; `reverse_switch_on` is boolean. Gear is `P`, `R`, `N`, `D`, `S`, or null. Work modes: `ev`, `hev`, `forced_ev`; drive modes: `eco`, `normal`, `sport`. Wind modes: `face`, `face_feet`, `feet`, `feet_defrost`, `defrost`; cycle modes: `inner`, `outer`. Fan level is 0–7; seat levels are 0–3 (0 off). These read-only observations do not enable additional remote actions. `climate.fan`, `climate.wind`, `climate.cycle`, seats, glass and Quick remain rejected.
 
-Only the latest snapshot is stored. Ordinary remote sharing requires explicit informed opt-in in the car app. Four fields require a separate informed opt-in: `altitude_m`, `trip_distance_km`, `trip_electric_kwh_per_100km`, `trip_fuel_l_per_100km`. The car must omit them until opted in. The server also defaults to excluding them and their quality entries from storage, REST and phone events, even if a client submits them.
+Vehicle telemetry uses a latest snapshot, with a separate opt-in archive for GPS. Ordinary remote sharing requires explicit informed opt-in in the car app. Four fields require a separate informed opt-in: `altitude_m`, `trip_distance_km`, `trip_electric_kwh_per_100km`, `trip_fuel_l_per_100km`. The car must omit them until opted in. The server also defaults to excluding them and their quality entries from storage, REST and phone events, even if a client submits them.
 
 After the owner separately consents, their authenticated phone calls:
 
@@ -179,7 +184,17 @@ A state payload with both categories enabled can include:
 
 Each object has its own UTC RFC 3339 `observed_at` and uses the [server specification's field allowlist](server-specification.md#optional-gps-position-and-hardware-info). Omit a category when its setting is off or its server capability is absent. Omit GPS when location permission is missing. While a category is enabled, use `null` when the entire observation is unavailable. Omission clears the stored object on the next accepted snapshot. Send this replacement promptly or on reconnect after an offline opt-out.
 
-Authorized owners receive both objects from `GET /v1/vehicles/{vehicle_id}/state` and subscribed `vehicle.state` events. Replace the previous state on each complete update. Check each observation's own age against the 30-second default freshness threshold and use the connection state to distinguish live data from the cached latest snapshot. Unpairing deletes the snapshot. No GPS or hardware history is kept.
+Authorized owners receive both objects from `GET /v1/vehicles/{vehicle_id}/state` and subscribed `vehicle.state` events. Replace the previous state on each complete update. Check each observation's own age against the 30-second default freshness threshold and use the connection state to distinguish live data from the cached latest snapshot. Unpairing deletes the snapshot and any GPS archive.
+
+## GPS history
+
+Servers with the `gps_history` discovery capability support an owner-only archive. Vehicle details expose `gps_history_enabled`, which defaults to false. With GPS sharing enabled on the head unit, the owner can start recording with `PUT /v1/vehicles/{vehicle_id}/gps-history` and `{"enabled":true}`. The server returns the setting or `409 gps_sharing_required` until it receives a snapshot containing `gps_position`. Recording starts with subsequent fixes observed at or after enablement. The server stores fixes at least ten seconds apart and keeps them until the archive is cleared.
+
+`GET /v1/vehicles/{vehicle_id}/gps-history` returns `{"enabled":true,"points":[...]}` with the same position objects as `gps_position`, ordered by fix time. The default query covers the past 24 hours. Send both `start` and `end` as RFC 3339 times with offsets to query a half-open interval of up to 26 hours. A disabled archive returns an empty `points` array.
+
+Setting `enabled` to false or unpairing deletes the archive. The next accepted snapshot that omits `gps_position` also stops recording and deletes the archive. A snapshot with `"gps_position":null` keeps the archive available while the head unit is waiting for a fix.
+
+`GET /v1/vehicles/{vehicle_id}/gps-hotspots?days=7` returns up to five places ranked by estimated stopped time, with `latitude_deg`, `longitude_deg`, and `seconds`. The owner can request a lookback of 1–30 days. The calculation uses archived fixes with adequate accuracy, counts only consecutive nearby observations at very low speed, and excludes gaps longer than two minutes. Places need at least two minutes of observed stopped time to appear. A disabled archive returns an empty list.
 
 ## Upgrade compatibility
 
@@ -188,7 +203,7 @@ keep their names and start with color, model, and year unset. The earlier sharin
 migration defaults `extended_sharing_enabled` to false. Existing snapshots are
 normalized on read and replaced by the next upload.
 
-GPS and hardware sharing use the existing snapshot storage and require no new migration.
+The GPS history migration adds an empty archive. Existing vehicles have recording disabled after upgrade.
 
 Legacy input names `range_km`, `cabin_temp_c`, `climate_target_c`, and `connector_status` are accepted and converted to `electric_range_km`, `inside_temp_c`, `driver_target_c`, and `charge_connector_connected`. Do not send both forms together. Responses and relayed state use the updated catalog names. Old `paused`, `fault`, `unknown` charging values and unknown gear become null; new clients must normalize unsupported source values to null before upload.
 

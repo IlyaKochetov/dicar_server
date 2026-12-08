@@ -5,6 +5,13 @@ from pydantic import BaseModel
 Series = Literal["dynasty", "ocean", "other"]
 
 
+class VehiclePaint(BaseModel):
+    id: str
+    name: str
+    hex: str
+    image: str | None = None
+
+
 class VehicleModel(BaseModel):
     id: str
     brand: str
@@ -18,6 +25,99 @@ class VehicleModel(BaseModel):
     model_year: int | None = None
     dilink_version: str | None = None
     compatibility: str = "unknown"
+    paints: tuple[VehiclePaint, ...] = ()
+
+    def paint(self, paint_id: str) -> VehiclePaint | None:
+        return next((paint for paint in self.paints if paint.id == paint_id), None)
+
+
+# The palette approximates the factory paints shown in the supplied regional catalog.
+PALETTE = {
+    "white": "#f3f3ef", "silver": "#bcc2c7", "light_grey": "#969da3", "dark_grey": "#50565c",
+    "black": "#191b1e", "champagne": "#c9b89e", "ice_blue": "#a9c6d9", "blue": "#477eac",
+    "dark_blue": "#253b58", "teal": "#457f82", "sage_green": "#a1b3a1", "dark_green": "#384d43",
+    "lime_green": "#c4db42", "red": "#b32632", "burgundy": "#702d3d", "pink": "#e4bac5",
+    "purple": "#a49abf", "orange": "#d98642", "yellow": "#e6c449", "brown": "#806855",
+    "beige": "#dbd2be",
+}
+
+_SKIING_WHITE = ("skiing_white", "white")
+_POLAR_WHITE = ("polar_white", "white")
+_OBSIDIAN_BLACK = ("obsidian_black", "black")
+_TIME_GREY = ("time_grey", "dark_grey")
+_RUBY_RED = ("ruby_red", "red")
+_ATLANTIS_GREY = ("atlantis_grey", "dark_grey")
+_INDIGO_GREY = ("indigo_grey", "light_grey")
+_BAMBOO_GREEN = ("bamboo_green", "sage_green")
+_GLAZED_SILVER = ("glazed_silver", "silver")
+_ARMOUR_BLACK = ("armour_black", "black")
+
+_PICTURED_PAINTS = {
+    "atto_3_evo": (
+        ("iris_blue", "blue"), ("atlantis_blue", "dark_blue"), _RUBY_RED,
+        _SKIING_WHITE, _TIME_GREY, _OBSIDIAN_BLACK,
+    ),
+    "dolphin": (_SKIING_WHITE, _TIME_GREY, _OBSIDIAN_BLACK),
+    "dolphin_g_dmi": (
+        _SKIING_WHITE, ("oxford_white", "white"), _TIME_GREY, _OBSIDIAN_BLACK,
+        ("ocean_blue", "blue"), ("orange_sunset", "orange"),
+    ),
+    "seagull": (
+        ("lime_green", "lime_green"), ("polar_night_black", "black"),
+        ("ice_blue", "ice_blue"), _SKIING_WHITE,
+    ),
+    "seal": (
+        _POLAR_WHITE, _ATLANTIS_GREY, _INDIGO_GREY, ("lavender_grey", "purple"),
+        _OBSIDIAN_BLACK, _RUBY_RED,
+    ),
+    "seal_06_touring": (
+        ("atlantis_blue", "blue"), ("sandstone", "beige"), _POLAR_WHITE, _OBSIDIAN_BLACK,
+    ),
+    "sealion_07_ev": (_POLAR_WHITE, _ATLANTIS_GREY, _INDIGO_GREY, _OBSIDIAN_BLACK),
+    "song_plus": (("snow_white", "white"), ("boundless_cloud", "beige"), _TIME_GREY, _OBSIDIAN_BLACK),
+    "tang": (("mountain_grey", "dark_grey"), ("silver_sand_black", "black")),
+    "yuan_plus": (_SKIING_WHITE, ("surfing_blue", "teal"), _TIME_GREY, _OBSIDIAN_BLACK),
+    "yuan_up": (_SKIING_WHITE, ("hiking_green", "sage_green"), _TIME_GREY, _OBSIDIAN_BLACK),
+}
+
+_OTHER_PAINTS = {
+    "han": (
+        ("silver_glaze_white", "white"), ("xuankong_black", "black"),
+        _TIME_GREY, ("weiyang_grey", "light_grey"),
+    ),
+    "han_l": (_BAMBOO_GREEN, _GLAZED_SILVER, _ARMOUR_BLACK, ("blade_grey", "dark_grey")),
+    "tang_l": (
+        _BAMBOO_GREEN, ("star_grey", "dark_grey"), _ARMOUR_BLACK,
+        ("fluorite_white", "white"), _GLAZED_SILVER,
+    ),
+    "da_tang": (
+        _OBSIDIAN_BLACK, ("golden_beige", "champagne"), ("mountain_green", "dark_green"),
+        ("imperial_red", "red"), ("mountain_grey", "dark_grey"),
+    ),
+    "song_ultra": (
+        ("snow_mountain_white", "white"), ("mist_purple", "purple"), ("volcanic_grey", "dark_grey"),
+        ("galaxy_beige", "beige"), _OBSIDIAN_BLACK, ("palm_green", "dark_green"),
+    ),
+    "seal_06_gt": (
+        ("portia_rose", "pink"), ("mirror_sea_silver", "silver"), ("aurora_purple", "purple"),
+        ("aegean_blue", "blue"), ("tumbleweed_green", "sage_green"), _OBSIDIAN_BLACK,
+    ),
+    "sealion_06": (
+        ("smoky_grey", "dark_grey"), ("cloud_grey", "light_grey"), ("snow_white", "white"),
+        ("warm_white", "white"), ("ocean_green", "teal"), _GLAZED_SILVER,
+    ),
+}
+
+
+def model_paints(key: str) -> tuple[VehiclePaint, ...]:
+    pictured = key in _PICTURED_PAINTS
+    paints = _PICTURED_PAINTS.get(key, _OTHER_PAINTS.get(key, ()))
+    result = []
+    for paint_id, hue in paints:
+        name = paint_id.replace("_", " ").title()
+        image = f"/app-assets/vehicles/byd/{key}/{paint_id}.webp" if pictured else None
+        result.append(VehiclePaint(id=paint_id, name=name, hex=PALETTE[hue], image=image))
+    return tuple(result)
 
 
 def byd(
@@ -39,6 +139,7 @@ def byd(
         aliases=aliases,
         body_type=body_type,
         powertrains=powertrains,
+        paints=model_paints(key),
     )
 
 
@@ -64,8 +165,9 @@ VEHICLE_MODELS = (
     byd("dynasty", "yuan_pro", "Yuan Pro", "元 Pro"),
     byd(
         "dynasty", "yuan_plus", "Yuan Plus", "元 PLUS",
-        aliases=("Atto 3", "Atto 3 EVO"), body_type="suv", powertrains=("BEV",),
+        aliases=("Atto 3",), body_type="suv", powertrains=("BEV",),
     ),
+    byd("dynasty", "atto_3_evo", "Atto 3 EVO", body_type="suv", powertrains=("BEV",)),
     byd("dynasty", "yuan_up", "Yuan Up", "元 UP", aliases=("Atto 2",), powertrains=("BEV",)),
     byd("dynasty", "xia", "Xia", "夏"),
     byd(

@@ -44,7 +44,7 @@ Host: dicar.example.org
   "display_name": "dicar.example.org",
   "public_url": "https://dicar.example.org",
   "api_versions": ["v1"],
-  "capabilities": ["charging_status", "state", "climate", "pairing", "mobile_ws", "gps_position", "hardware_info"],
+  "capabilities": ["charging_status", "state", "climate", "pairing", "mobile_ws", "gps_position", "hardware_info", "gps_history"],
   "registration_mode": "disabled"
 }
 ```
@@ -359,6 +359,9 @@ GPS additionally requires Android location permission. Keep the actual fix or
 sample time when a later snapshot repeats an observation. When consent or
 permission is withdrawn, discard queued observations for the affected category
 and send a replacement without it promptly or when the connection resumes.
+For servers advertising `gps_history`, disclose the owner's option to record a
+GPS archive. Omission disables and clears that archive. Use `null` to indicate
+that sharing is enabled and no fix is available.
 
 Omit `altitude_m`, `trip_distance_km`, `trip_electric_kwh_per_100km` and
 `trip_fuel_l_per_100km`, including their quality entries, unless separately opted
