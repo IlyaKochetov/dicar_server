@@ -1,8 +1,8 @@
-const CACHE = "dicar-shell-v7";
-const SHELL = ["/", "/app-assets/v7/app.css", "/app-assets/v7/theme.js", "/app-assets/v7/app.js", "/app-assets/v7/model.js",
-  "/app-assets/v7/api.js", "/app-assets/v7/dashboard.js", "/app-assets/v7/vehicle-profile.js",
-  "/app-assets/v7/qr.js", "/app-assets/v7/vendor/jsqr.js",
-  "/app-assets/car.png", "/app-assets/v7/icons.svg",
+const CACHE = "dicar-shell-v8";
+const SHELL = ["/", "/app-assets/v8/app.css", "/app-assets/v8/theme.js", "/app-assets/v8/app.js", "/app-assets/v8/model.js",
+  "/app-assets/v8/api.js", "/app-assets/v8/dashboard.js", "/app-assets/v8/vehicle-profile.js",
+  "/app-assets/v8/qr.js", "/app-assets/v8/vendor/jsqr.js",
+  "/app-assets/v8/vendor/bootstrap.min.css", "/app-assets/v8/vendor/tabler-icons.svg",
   "/app-assets/icons/icon-192.png", "/app-assets/icons/icon-512.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

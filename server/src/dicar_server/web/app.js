@@ -1,6 +1,6 @@
 import { api, clearSession, errorMessage, hasSession, signIn } from "./api.js";
-import { appendHistory, availability, demoVehicle, fresh, gpsFix, openStreetMapUrl, parsePairing, powertrainType, temperatureStep } from "./model.js";
-import { gearBadge, powertrainStatus, renderCards, renderOverview, sourceLabel, telemetryValue } from "./dashboard.js";
+import { appendHistory, availability, demoVehicle, fresh, gpsFix, openStreetMapUrl, parsePairing, temperatureStep, usesEvView } from "./model.js";
+import { renderCards, renderOverview, sourceLabel, telemetryValue } from "./dashboard.js";
 import { decodeImageFile, decodeSource } from "./qr.js";
 import { openVehicleProfile, renderVehicleProfile, vehicleProfileSubmission } from "./vehicle-profile.js";
 
@@ -19,7 +19,9 @@ let scanTimer;
 let pairDeadline = 0;
 let pairGeneration = 0;
 let locationMapOpen = false;
-const headings = { overview: "Overview", cards: "Cards", server: "Server" };
+const headings = { overview: "Overview", cards: "Telemetry", server: "Manage vehicle" };
+const displayPreferences = new Map();
+const displayKey = (vehicle) => "dicar-telemetry-view-" + vehicle.id;
 let serverAction;
 
 function toast(message) {
@@ -48,14 +50,44 @@ function renderView() {
   }
   const telemetryTab = state.tab !== "server";
   const data = state.vehicle?.state;
+  const evOnly = renderDisplay(state.vehicle, telemetryTab);
   show("empty-state", telemetryTab && !state.vehicle && state.connected);
   show("telemetry-waiting", telemetryTab && Boolean(state.vehicle) && !data);
   if (!telemetryTab) return;
   show(state.tab + "-view", Boolean(data));
   if (!data) return;
-  const layout = powertrainType(data);
-  if (state.tab === "overview") renderOverview(data, state.history, layout === "hybrid");
-  else renderCards(data, layout === "ev");
+  if (state.tab === "overview") renderOverview(data, state.history, evOnly);
+  else renderCards(data, evOnly);
+}
+
+function renderDisplay(vehicle, telemetryTab) {
+  const display = vehicleDisplay(vehicle);
+  const evOnly = usesEvView(vehicle, display);
+  $("telemetry-view").value = display;
+  show("ev-view-badge", Boolean(vehicle) && telemetryTab && evOnly);
+  return evOnly;
+}
+
+function vehicleDisplay(vehicle) {
+  if (!vehicle) return "auto";
+  const key = displayKey(vehicle);
+  if (displayPreferences.has(key)) return displayPreferences.get(key);
+  let saved;
+  try { saved = localStorage.getItem(key); }
+  catch { /* Display settings still work for this session. */ }
+  const display = saved === "ev" || saved === "full" ? saved : "auto";
+  displayPreferences.set(key, display);
+  return display;
+}
+
+function changeVehicleDisplay(event) {
+  if (!state.vehicle) return;
+  const key = displayKey(state.vehicle);
+  const display = event.target.value;
+  displayPreferences.set(key, display);
+  try { localStorage.setItem(key, display); }
+  catch { /* Display settings still work for this session. */ }
+  renderView();
 }
 
 function reset() {
@@ -88,6 +120,8 @@ async function openDashboard(demo = false) {
   show("auth-view", false);
   show("app-view", true);
   show("demo-banner", demo);
+  show("connection-pill", !demo);
+  show("refresh-button", !demo);
   show("freshness-label", !demo);
   text("trends-period", demo ? "Sample history" : "Current session");
   show("network-banner", false);
@@ -139,8 +173,9 @@ function renderConnection() {
   const vehicle = state.vehicle;
   const { live, online } = connectionState(vehicle);
   const pill = $("connection-pill");
-  pill.classList.toggle("stale", Boolean(online && !live));
-  pill.classList.toggle("offline", !online);
+  pill.classList.toggle("text-bg-success", live);
+  pill.classList.toggle("text-bg-warning", Boolean(online && !live));
+  pill.classList.toggle("text-bg-secondary", !online);
   text("connection-label", connectionLabel(online, live));
   text("freshness-label", freshnessLabel(vehicle?.observed_at, live));
   const source = sourceLabel(vehicle?.state?.source);
@@ -199,6 +234,7 @@ function renderLocationMap(url) {
   if (locationMapOpen && frame.getAttribute("src") !== url) frame.src = url;
   if (!locationMapOpen && frame.hasAttribute("src")) frame.removeAttribute("src");
   show("location-map", locationMapOpen);
+  show("location-map-container", locationMapOpen);
   show("location-map-toggle", Boolean(url));
   text("location-map-note", url ? "The map shares this location with OpenStreetMap while open."
     : "This latitude is outside the map’s coverage.");
@@ -270,13 +306,6 @@ function updateTemperatureControls(caps) {
 function renderVehicle() {
   const data = state.vehicle?.state || {};
   renderConnection();
-  show("strip-gear", data.gear != null);
-  gearBadge("strip-gear", data.gear);
-  const powertrain = powertrainStatus(data);
-  show("powertrain-label", Boolean(powertrain));
-  text("powertrain-label", powertrain);
-  show("strip-outside", data.outside_temp_c != null);
-  text("strip-outside", "Outside " + telemetryValue(data.outside_temp_c, "°C"));
   renderView();
   renderClimate(data);
   renderServer();
@@ -288,7 +317,7 @@ function demoHistory(vehicle) {
   return power.reduce((history, value, index) => {
     const observed = Date.parse(vehicle.observed_at) - (power.length - 1 - index) * 5000;
     return appendHistory(history, { observed_at: new Date(observed).toISOString(),
-      state: { source: "mock", power_kw: value, motor_rpm_front: rpm[index],
+      state: { source: "mock", power_kw: value, motor_rpm_front: rpm[index], soc_percent: index < 3 ? 69 : 68,
         electric_range_km: 292 - Math.min(2, Math.floor(index / 3)) } });
   }, []);
 }
@@ -814,8 +843,13 @@ $("vehicle-select").addEventListener("change", async (event) => {
   schedulePoll();
 });
 document.querySelectorAll("[data-tab]").forEach((button) => {
-  button.addEventListener("click", () => { switchTab(button.dataset.tab); window.scrollTo({ top: 0 }); });
+  button.addEventListener("click", () => {
+    switchTab(button.dataset.tab);
+    $("page-title").focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  });
 });
+$("telemetry-view").addEventListener("change", changeVehicleDisplay);
 $("climate-power").addEventListener("click", () => sendCommand("climate.power", { enabled: state.vehicle.state?.climate_on !== true }));
 $("auto-button").addEventListener("click", () => sendCommand("climate.auto", { enabled: state.vehicle.state?.climate_auto !== true }));
 $("temp-minus").addEventListener("click", () => adjustTemperature(-1));

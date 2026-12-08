@@ -1,4 +1,5 @@
 import re
+from xml.etree import ElementTree
 
 
 def test_mobile_app_shell_and_assets(client):
@@ -14,8 +15,15 @@ def test_mobile_app_shell_and_assets(client):
     assert assets
     for asset in assets:
         assert client.get(asset).status_code == 200, asset
-    assert 'icons.svg#logo"' not in response.text
-    assert '/app-assets/car.png' in response.text
+    assert 'href="/app-assets/v8/vendor/bootstrap.min.css"' in response.text
+    bootstrap = client.get("/app-assets/v8/vendor/bootstrap.min.css")
+    assert "Bootstrap  v5.3.9" in bootstrap.text or "Bootstrap v5.3.9" in bootstrap.text
+    sprite = client.get("/app-assets/v8/vendor/tabler-icons.svg")
+    assert sprite.status_code == 200
+    symbols = ElementTree.fromstring(sprite.content).findall("{http://www.w3.org/2000/svg}symbol")
+    icon_ids = {symbol.attrib["id"] for symbol in symbols}
+    references = set(re.findall(r'tabler-icons\.svg#([^"\s]+)', response.text))
+    assert "settings" in references <= icon_ids
     for asset in ("dashboard.js", "qr.js", "vendor/jsqr.js", "vendor/jsqr-LICENSE.txt"):
         assert client.get("/app-assets/" + asset).status_code == 200
 
@@ -58,8 +66,11 @@ def test_pwa_manifest_icons_and_root_worker(client):
     assert "javascript" in worker.headers["content-type"]
     assert worker.headers["cache-control"] == "no-store"
     assert worker.headers["service-worker-allowed"] == "/"
-    for asset in ("dashboard.js", "theme.js", "vehicle-profile.js"):
-        path = "/app-assets/v7/" + asset
+    for asset in (
+        "dashboard.js", "theme.js", "vehicle-profile.js",
+        "vendor/bootstrap.min.css", "vendor/tabler-icons.svg",
+    ):
+        path = "/app-assets/v8/" + asset
         assert f'"{path}"' in worker.text
         assert client.get(path).status_code == 200
 

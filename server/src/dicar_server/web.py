@@ -38,6 +38,7 @@ def mount_web(app: FastAPI) -> None:
         )
 
     assets = StaticFiles(directory=WEB_ROOT)
+    app.mount("/app-assets/v8", assets, name="app-assets-v8")
     app.mount("/app-assets/v7", assets, name="app-assets-v7")
     # Older workers cache the previous asset paths while this shell rolls out.
     app.mount("/app-assets/v6", assets, name="app-assets-v6")

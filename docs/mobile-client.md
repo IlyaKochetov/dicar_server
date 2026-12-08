@@ -29,8 +29,8 @@ Android integration or vehicle-local safety checks.
 
 ## Dashboard and climate
 
-- **Overview** shows electric range, battery state, drive power or RPM, and
-  reported vehicle status. Trends use up to 60 distinct observations from the
+- **Overview** shows battery level, electric range, charging and vehicle status.
+  Trends use up to 60 distinct observations from the
   current browser session for the selected vehicle.
 - **Vehicle location** on Overview shows coordinates, accuracy, and the fix time
   when the head unit shares GPS. Enable **Share GPS position** and grant Android
@@ -38,17 +38,22 @@ Android integration or vehicle-local safety checks.
   in an [OpenStreetMap embed](https://wiki.openstreetmap.org/wiki/Export_tab#Embeddable_HTML).
   The map receives the coordinates while open. Older or offline fixes appear as
   **Last known position**.
-- **Cards** groups driving and powertrain, battery and energy, climate, body and
+- **Telemetry** groups driving and powertrain, battery and charging, climate, body and
   safety, and other vehicle data. Rows show field quality where it is reported.
   Optional rows appear when the head unit reports them. The current Android
   connector omits speed, gear, and body readings from its remote snapshots.
-- **Server** shows the current server and pairing, and lets the owner manage
+- **Manage** shows the vehicle profile, server and pairing, and lets the owner manage
   extended sharing or revoke the paired vehicle. Rotating device credentials and
   approving pairing remain head-unit actions.
 
-Select a car, then use **Server → Vehicle profile → Edit profile** to rename it
+Select a car, then use **Manage → Vehicle profile → Edit profile** to rename it
 or set its color, make and model, and model year. The BYD picker lists Chinese
 names and international aliases. Leave an optional field blank to clear it.
+
+**Telemetry → Display** defaults to **Automatic**. Vehicles assigned a
+battery-electric-only model use **EV view**, which prioritizes battery level,
+range, charging, and drive power and hides RPM and fuel readings. Choose
+**EV view** or **Full telemetry** to override it for that vehicle in this browser.
 
 **Appearance** is available in Settings and on the sign-in screen. It follows
 the system by default. Choose Light or Dark to save an override in this browser.
@@ -64,7 +69,7 @@ Climate power, auto mode, and driver target temperature appear only as available
 when advertised by the head unit. Controls require an online car, telemetry no
 older than 30 seconds, measured speed and Park readings from BYD Auto or Di+, and
 remote climate enabled. The server and head unit retain their own safety checks.
-Temperature adjustment uses the advertised range and step. Cards displays the
+Temperature adjustment uses the advertised range and step. Telemetry displays the
 passenger target alongside the driver target. A head unit advertising read-only
 sharing shows the climate readings and access status without remote controls.
 

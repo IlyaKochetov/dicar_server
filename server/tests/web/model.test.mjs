@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { availability, parsePairing, temperatureStep, closures, number, fresh, radarStatus, appendHistory, powertrainType, gpsFix, openStreetMapUrl } from "../../src/dicar_server/web/model.js";
+import { availability, parsePairing, temperatureStep, closures, number, fresh, radarStatus, appendHistory, usesEvView, gpsFix, openStreetMapUrl } from "../../src/dicar_server/web/model.js";
 
 const now = Date.now();
 const vehicle = () => ({
@@ -118,12 +118,16 @@ test("missing closure observations never imply a closed vehicle", () => {
   for (const invalid of [NaN, Infinity, "3", undefined]) assert.equal(number(invalid), "—");
 });
 
-test("powertrain layout uses reported equipment and supports a manual override", () => {
-  assert.equal(powertrainType({ work_mode: "ev", engine_rpm: 0 }), "hybrid");
-  assert.equal(powertrainType({ work_mode: "hev" }), "hybrid");
-  assert.equal(powertrainType({ work_mode: "forced_ev" }), "ev");
-  assert.equal(powertrainType({}), "unknown");
-  assert.equal(powertrainType({ work_mode: "hev" }, "ev"), "ev");
+test("EV view uses the assigned model, with a manual override for each vehicle", () => {
+  const bev = { model: { powertrains: ["BEV"] } };
+  const hybrid = { model: { powertrains: ["BEV", "PHEV"] }, state: { work_mode: "ev" } };
+  assert.equal(usesEvView(bev), true);
+  assert.equal(usesEvView(bev, "full"), false);
+  assert.equal(usesEvView(hybrid), false);
+  assert.equal(usesEvView(hybrid, "ev"), true);
+  assert.equal(usesEvView({ state: { work_mode: "forced_ev" } }), false);
+  assert.equal(usesEvView({ model: { powertrains: [] } }), false);
+  assert.equal(usesEvView(null), false);
 });
 
 test("parking radar reports levels, partial coverage and disabled state separately", () => {
@@ -137,10 +141,11 @@ test("parking radar reports levels, partial coverage and disabled state separate
 
 test("session trends keep ordered, bounded observations and preserve unavailable samples", () => {
   const observed = (seconds, state = {}) => ({ observed_at: new Date(now + seconds * 1000).toISOString(), state });
-  const first = appendHistory([], observed(1, { power_kw: 0, engine_rpm: 0, electric_range_km: 0 }));
+  const first = appendHistory([], observed(1, { power_kw: 0, engine_rpm: 0, electric_range_km: 0, soc_percent: 0 }));
   assert.equal(first[0].power_kw, 0);
   assert.equal(first[0].engine_rpm, 0);
   assert.equal(first[0].electric_range_km, 0);
+  assert.equal(first[0].soc_percent, 0);
   assert.equal(appendHistory(first, observed(1, { power_kw: 3 })), first);
   assert.equal(appendHistory(first, observed(0)), first);
   assert.equal(appendHistory(first, { state: {} }), first);

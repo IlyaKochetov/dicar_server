@@ -9,7 +9,7 @@
 
   function applyTheme() {
     const theme = preference === "system" ? (systemDark.matches ? "dark" : "light") : preference;
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.bsTheme = theme;
     for (const meta of document.querySelectorAll("meta[data-theme-color]")) {
       meta.media = meta.dataset.themeColor === theme ? "all" : "not all";
     }

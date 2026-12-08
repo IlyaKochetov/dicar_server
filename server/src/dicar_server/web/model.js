@@ -125,13 +125,11 @@ export function radarStatus(radar) {
   return [levels.length === radarPositions.length ? "Clear" : "Partial data", false];
 }
 
-export function powertrainType(data, preference = "auto") {
-  if (preference !== "auto") return preference;
-  const hybridReadings = [data.engine_rpm, data.engine_power_kw, data.fuel_percent, data.fuel_range_km];
-  if (data.work_mode === "hev" || hybridReadings.some((value) => value != null)) {
-    return "hybrid";
-  }
-  return ["ev", "forced_ev"].includes(data.work_mode) ? "ev" : "unknown";
+export function usesEvView(vehicle, preference = "auto") {
+  if (preference === "ev") return true;
+  if (preference === "full") return false;
+  const powertrains = vehicle?.model?.powertrains;
+  return Boolean(powertrains?.length && powertrains.every((powertrain) => powertrain === "BEV"));
 }
 
 export function appendHistory(previous, vehicle) {
@@ -144,16 +142,17 @@ export function appendHistory(previous, vehicle) {
 }
 
 function historySample(time, data) {
-  const { source, power_kw, engine_rpm, motor_rpm_front, motor_rpm_rear, electric_range_km } = data;
+  const { source, power_kw, engine_rpm, motor_rpm_front, motor_rpm_rear, electric_range_km, soc_percent } = data;
   return { time, source, power_kw: power_kw ?? null,
     engine_rpm: engine_rpm ?? null, motor_rpm: motor_rpm_front ?? motor_rpm_rear ?? null,
-    electric_range_km: electric_range_km ?? null };
+    electric_range_km: electric_range_km ?? null, soc_percent: soc_percent ?? null };
 }
 
 export function demoVehicle() {
   const stamp = new Date().toISOString();
   return {
     id: "demo", vehicle_id: "demo", display_name: "Demo EV", online: true,
+    model: { brand: "BYD", name: "Yuan Plus", name_zh: "元 PLUS", aliases: ["Atto 3"], powertrains: ["BEV"] },
     stale: false, observed_at: stamp, received_at: stamp,
     connection: "online_with_fresh_state", extended_sharing_enabled: false,
     capabilities: { actions: ["climate.power", "climate.auto", "climate.temperature"],
